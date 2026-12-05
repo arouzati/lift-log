@@ -12,6 +12,7 @@
 /* Zoor: dark charcoal, soft grey text, colour only on data. Spacing scale 4/8/12/16/24/32. Radius 12 tiles, 8 controls. */
 :root{color-scheme:dark;--bg:#1a1a1a;--tile:#242424;--cell:#2f2f2f;--ink:#dcdcd8;--mute:#a3a39e;--line:#3a3a3a;--ok:#3fae6a;--blue:#4c8dff;--coral:#ff8a65;--teal:#3ecfcf;--amber:#f5a524;--red:#e5484d}
 *{box-sizing:border-box;min-width:0}
+html{min-height:calc(100% + env(safe-area-inset-top))}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 body[data-kp]{padding-bottom:380px}
 button,input,select,textarea{font:inherit;color:inherit}
