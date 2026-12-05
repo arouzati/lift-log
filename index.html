@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lift Log</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Lift Log">
+<meta name="theme-color" content="#f5f5f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<style>
+/* VOICE: plain working test build, function only (design pass comes later per DESIGN.md).
+   IDEA: a gym notebook you fill in between sets.
+   PICTURE: the live set table is the screen.
+   COLOUR and TYPE: neutral system type; green only marks a logged set.
+   LAYOUT: one column, phone first, rest timer pinned to the bottom. */
+:root{color-scheme:light dark;--bg:light-dark(#f5f5f3,#141414);--tile:light-dark(#fff,#222);--cell:light-dark(#f0f0ed,#2c2c2c);--ink:light-dark(#151515,#eee);--mute:light-dark(#5f5f5f,#a0a0a0);--line:light-dark(#dcdcd8,#3a3a3a);--ok:light-dark(#1f7a3d,#3fae6a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:160px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--tile);cursor:pointer}
+button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{width:100%;min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--cell);padding:0 8px}
+input{text-align:center;font-variant-numeric:tabular-nums}
+textarea{padding:8px;min-height:120px;font:13px/1.4 ui-monospace,monospace}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:1px solid var(--line)}
+.nav{display:flex;gap:4px;overflow-x:auto;max-width:640px;margin:0 auto;padding:8px 12px}
+.nav button{flex:none;border:0;background:none}.nav button.on{background:var(--tile);font-weight:600}
+.test{max-width:640px;margin:0 auto;padding:4px 16px 8px;font-size:13px;color:var(--mute)}
+.wrap{max-width:640px;margin:0 auto;padding:16px}
+.tile{background:var(--tile);border-radius:12px;padding:16px;margin-bottom:12px}
+.mute{color:var(--mute);font-size:14px}
+h1{font-size:28px;line-height:1.1;margin:8px 0}h2{font-size:18px;margin:0 0 4px}
+.note{font-size:14px;margin:4px 0 0}
+.row{display:grid;grid-template-columns:24px minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr) minmax(0,.9fr) 52px;gap:4px;align-items:center;margin-top:8px;font-variant-numeric:tabular-nums}
+.row>.mute{font-size:12px;line-height:1.2}
+.row select{padding:0 2px;text-align:center}
+.row.fail>span:first-child{font-weight:700}
+.row.hd{font-size:13px;color:var(--mute);margin-top:12px}
+.row .chk{padding:0}
+.row.done input{border-color:var(--ok)}
+.row.done .chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.list{list-style:none;margin:8px 0 0;padding:0}
+.list li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line)}
+.list li span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+.fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+#rest{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--tile);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+#rest .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#rest .t{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin-right:auto}
+label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+label.tg input{width:24px;min-height:24px}
+</style>
+<header class="top">
+  <nav class="nav" id="nav"></nav>
+  <p class="test">Early version: works now, design comes later. To bring in your Hevy history, open Data and load the backup file.</p>
+</header>
+<main class="wrap" id="app"></main>
+<div id="rest" hidden><div class="in"><span class="mute">Rest</span><span class="t" id="rt">0:00</span><button data-act="rest" data-v="-15">−15s</button><button data-act="rest" data-v="15">+15s</button><button data-act="rest" data-v="0">Skip</button></div></div>
+
+<script>
+{
+const KEY='liftlog.v1';
+const $=q=>document.querySelector(q);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P=s=>s.split(',').map(x=>{x=x.trim();if(x==='-')return{w:null,r:null};if(x[0]==='t')return{t:+x.slice(1)};const[a,b]=x.split('x');return{w:a?+a:null,r:b?+b:null}});
+// rir = target reps in reserve; fail = take the last set to failure (RIR 0)
+const E=(n,s,o={})=>({n,s:P(s),lo:8,hi:12,inc:5,rest:90,k:'w',rir:2,...o});
+const BW={k:'bw',rest:45};
+const ISO={rir:1,fail:1};
+
+// Knees-over-toes style blocks (generic exercise names, not a copy of any paid program)
+const KOT=[
+  E('Backward Walk (sled or treadmill)','t180',{k:'t',rest:0,mob:1}),
+  E('Tibialis Raise','x20,x20',{...BW,lo:20,hi:30,rest:30,mob:1}),
+  E('Patrick Step (per leg)','x15,x15',{...BW,lo:15,hi:25,rest:30,mob:1}),
+  E('ATG Split Squat (per leg)','x8,x8',{...BW,lo:8,hi:12,mob:1})].map(e=>({...e,rir:null}));
+const R={
+ A:{name:'Day A - Squat',ex:[
+  E('Hack Squat (Machine)','210x10,300x10,300x10,300x10',{inc:10,rest:150}),
+  E('Romanian Deadlift (Barbell)','135x8,145x10,145x10',{inc:10,rest:120}),
+  E('Walking Lunge (Dumbbell)','35x10,35x10',{lo:10,hi:16}),
+  E('Incline Bench Press (Dumbbell)','42.5x10,42.5x10,42.5x10',{rir:1}),
+  E('Chest Supported T Bar Row','140x10,140x10,115x10',{inc:10,rir:1}),
+  E('Standing Calf Raise (Machine)','110x10,150x10,190x10',{lo:10,hi:15,inc:10,rest:60,...ISO})]},
+ B:{name:'Day B - Hinge',ex:[
+  E('Deadlift (Barbell)','95x8,145x6,195x5,195x5',{lo:5,hi:6,inc:10,rest:180}),
+  E('Kettlebell Goblet Squat','26x8,35x10,35x10',{inc:9}),
+  E('Seated Leg Curl (Machine)','55x15,70x15,85x15',{lo:12,hi:15,inc:10,rest:60,...ISO}),
+  E('Lat Pulldown (Cable)','35x10,50x10,60x10',{rir:1}),
+  E('Seated Overhead Press (Dumbbell)','35x10,35x10,35x10',{rir:1}),
+  E('Hanging Leg Raise','x5,x5,x5',{...BW,lo:5,hi:12,...ISO})]},
+ C:{name:'Day C - Leg Volume',ex:[
+  E('Leg Press (Machine)','-,-,-,-',{lo:10,hi:15,inc:20,rest:120}),
+  E('Back Extension (Weighted Hyperextension)','-,-,-',{lo:10,hi:15}),
+  E('Leg Extension (Machine)','-,-,-',{lo:10,hi:15,rest:60,...ISO}),
+  E('Bench Press (Dumbbell)','-,-,-',{rir:1}),
+  E('Seated Cable Row - V Grip (Cable)','-,-,-',{lo:10,hi:12,rir:1}),
+  E('Seated Lateral Raise (Dumbbell)','-,-,-',{lo:12,hi:15,rest:60,...ISO}),
+  E('Seated Calf Raise','-,-,-',{lo:12,hi:15,inc:10,rest:60,...ISO})]},
+ M:{name:'Mobility - knees over toes',ex:[
+  E('Backward Walk (sled or treadmill)','t300',{k:'t',rest:0}),
+  E('Tibialis Raise','x25,x25',{...BW,lo:20,hi:30,rest:30}),
+  E('Patrick Step (per leg)','x20,x20',{...BW,lo:15,hi:25,rest:30}),
+  E('ATG Split Squat (per leg)','x10,x10',{...BW,lo:8,hi:12}),
+  E('Elephant Walk','x15,x15',{...BW,lo:10,hi:20,rest:30}),
+  E('Jefferson Curl','25x10,25x10',{lo:10,hi:12,inc:5,rest:60}),
+  E('Reverse Nordic','x8,x8',{...BW,lo:6,hi:12}),
+  E('Couch Stretch (per side)','t60,t60',{k:'t',rest:15})].map(e=>({...e,rir:null}))}};
+
+const H=[];
+
+const seed=()=>({hist:H.map(([date,title,min,k,ex],i)=>({id:'h'+i,date,title,min,k,ex:ex.map(([n,s])=>({n,s:P(s)}))})),active:null,warm:true,sum:null,pex:'Deadlift (Barbell)'});
+let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.hist))S=seed();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{month:'short',day:'numeric',year:y!==new Date().getFullYear()?'numeric':undefined})};
+const e1=s=>s&&s.w&&s.r?(s.r===1?s.w:s.w*(1+s.r/30)):0;
+const fmt=s=>!s?'—':s.t!=null?s.t+'s':(s.w==null?'BW':s.w)+'×'+(s.r??'—')+(s.rir!=null?' @'+s.rir:'');
+const lastFor=n=>{for(let i=S.hist.length-1;i>=0;i--){const e=S.hist[i].ex.find(x=>x.n===n);if(e&&e.s.length)return e.s}return null};
+const bestE=n=>Math.max(0,...S.hist.flatMap(h=>h.ex.filter(x=>x.n===n).flatMap(x=>x.s.map(e1))));
+
+// RIR-aware double progression.
+// Capacity of a set = reps done + reps in reserve (if RIR wasn't logged, assume you hit the target RIR).
+// Add weight once every top set shows capacity for the top of the range at the target RIR.
+const plan=ex=>{
+  const last=lastFor(ex.n),n=ex.s.length;
+  const tgt=i=>ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir);
+  const tail=ex.rir==null?'':ex.fail?' Leave '+ex.rir+' in reserve, last set to failure.':' Leave about '+ex.rir+' in reserve.';
+  if(!last)return{note:(ex.k==='t'?'Timed. Steady and controlled.':ex.k==='bw'?'No history yet. Clean reps, full range.':'No history yet. Pick a weight you could do for '+ex.hi+'.')+tail,sets:ex.s.map(s=>({...s}))};
+  const pick=i=>last[Math.min(i,last.length-1)];
+  if(ex.k==='t')return{note:'Last time: '+last.map(s=>s.t+'s').join(', ')+'.',sets:ex.s.map((_,i)=>({t:pick(i).t}))};
+  const cap=(s,i)=>(s.r||0)+(s.rir!=null?s.rir:(tgt(i)??0));
+  const logged=last.some(s=>s.rir!=null);
+  if(ex.k==='bw'){const all=last.every((s,i)=>cap(s,i)>=ex.hi+(tgt(i)??0));return{note:(all?'Top of range with reps to spare. Add load or slow the tempo.':'Beat last time: '+last.map(s=>s.r).join(' / ')+' reps.')+tail,sets:ex.s.map((_,i)=>({w:null,r:pick(i).r}))}}
+  const top=Math.max(...last.map(s=>s.w||0)),ti=last.map((s,i)=>i).filter(i=>last[i].w===top);
+  const bump=top>0&&ti.every(i=>cap(last[i],i)>=ex.hi+(tgt(i)??0));
+  const grind=top>0&&ti.some(i=>cap(last[i],i)<ex.lo);
+  const drop=Math.round(top*0.95/5)*5;
+  const sets=ex.s.map((_,i)=>{const p=pick(i);if(p.w!==top)return{w:p.w,r:p.r};return bump?{w:top+ex.inc,r:ex.lo}:grind?{w:drop,r:ex.lo}:{w:p.w,r:Math.min(ex.hi,(p.r||ex.lo)+(cap(p,i)-(p.r||0)>(tgt(i)??0)?1:0))}});
+  const why=logged?' (based on the RIR you logged)':'';
+  const note=bump?(logged?'You had reps to spare at '+top+' lb'+why:'You hit the top of the range at '+top+' lb')+'. Go up to '+(top+ex.inc)+' lb for '+ex.lo+'.':grind?'Top sets fell short of '+ex.lo+' even at failure. Drop to '+drop+' lb and build back.':'Stay at '+top+' lb. Add a rep where you can until top sets reach '+ex.hi+'.';
+  return{bump,top,note:note+tail,sets}};
+
+const next=()=>{let best='A',bt=Infinity;['A','B','C'].forEach(k=>{let t=-1;S.hist.forEach((h,i)=>{if(h.k===k)t=i});if(t<bt){bt=t;best=k}});return best};
+let restEnd=0,armed='';
+
+const start=key=>{const r=R[key];const list=(key!=='M'&&S.warm?KOT:[]).concat(r.ex);
+  S.active={key,title:r.name,start:Date.now(),ex:list.map(ex=>{const p=plan(ex),last=lastFor(ex.n)||[];
+    const n=p.sets.length;
+    return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,note:p.note,sets:p.sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,rir:null,trir:ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}})};
+  S.sum=null;save();go('workout')};
+
+const finish=()=>{const a=S.active;
+  const ex=a.ex.map(e=>({n:e.n,s:e.sets.filter(s=>s.done).map(s=>e.k==='t'?{t:s.t}:s.rir!=null?{w:s.w,r:s.r,rir:s.rir}:{w:s.w,r:s.r})})).filter(e=>e.s.length);
+  if(!ex.length){armed='';S.active=null;save();go('today');return}
+  const prs=[];ex.forEach(e=>{const b=bestE(e.n),now=Math.max(0,...e.s.map(e1));if(now&&b&&now>b+0.01){const s=e.s.find(x=>e1(x)===now);prs.push(e.n+': '+fmt(s)+' (est. 1RM '+Math.round(now)+' lb)')}});
+  const vol=ex.reduce((t,e)=>t+e.s.reduce((u,s)=>u+(s.w||0)*(s.r||0),0),0);
+  const min=Math.max(1,Math.round((Date.now()-a.start)/60000));
+  S.hist.push({id:'w'+Date.now(),date:today(),title:a.title,min,k:a.key,ex});
+  S.sum={title:a.title,min,sets:ex.reduce((t,e)=>t+e.s.length,0),vol,prs};
+  S.active=null;restEnd=0;save();go('today')};
+
+// Views
+const vToday=()=>{let h='';
+  if(S.sum){const s=S.sum;h+=`<div class="tile"><h2>Logged: ${esc(s.title)}</h2><div class="grid" style="margin-top:12px"><div><div class="big">${s.min}</div><span class="mute">minutes</span></div><div><div class="big">${s.sets}</div><span class="mute">sets</span></div><div><div class="big">${Math.round(s.vol).toLocaleString()}</div><span class="mute">lb moved</span></div></div>${s.prs.length?'<p><strong>Personal bests</strong></p><ul class="list">'+s.prs.map(p=>`<li><span>${esc(p)}</span></li>`).join('')+'</ul>':'<p class="mute">No new personal bests this time.</p>'}</div>`}
+  if(S.active)h+=`<div class="tile"><h2>${esc(S.active.title)} is in progress</h2><div class="acts"><button class="p" data-act="nav" data-v="workout">Resume</button></div></div>`;
+  const k=next(),r=R[k];
+  h+=`<h1>Next up: ${esc(r.name)}</h1><div class="tile"><ul class="list" style="margin:0">`+r.ex.map(ex=>{const p=plan(ex);const top=ex.k==='w'?Math.max(0,...p.sets.map(s=>s.w||0)):0;
+    return`<li><span>${esc(ex.n)}${p.bump?' <strong>· weight up</strong>':''}</span><span>${ex.k==='w'?(top?top+' lb':'set weight')+' × '+ex.lo+'–'+ex.hi:ex.lo+'–'+ex.hi+' reps'}</span></li>`}).join('')+
+    `</ul><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add knee warm-up first (backward walk, tib raises, Patrick steps, ATG split squats, about 8 min)</label><div class="acts"><button class="p" data-act="start" data-v="${k}">Start ${esc(r.name)}</button></div></div>`;
+  h+=`<div class="tile"><h2>Other sessions</h2><div class="acts">`+Object.keys(R).filter(x=>x!==k).map(x=>`<button data-act="start" data-v="${x}">${esc(R[x].name)}</button>`).join('')+`</div></div>`;
+  const wk=S.hist.filter(x=>(Date.now()-new Date(x.date+'T12:00').getTime())<7*864e5);
+  h+=`<div class="tile"><h2>Last 7 days</h2><p class="mute">${wk.length} session${wk.length===1?'':'s'}: ${wk.map(x=>esc(x.title)).join(', ')||'none yet'}</p></div>`;
+  return h};
+
+const vWork=()=>{const a=S.active;
+  if(!a)return`<div class="tile"><h2>No workout in progress</h2><p class="mute">Start one from Today.</p><div class="acts"><button data-act="nav" data-v="today">Go to Today</button></div></div>`;
+  const all=a.ex.flatMap(e=>e.sets),dn=all.filter(s=>s.done).length;
+  const rirSel=(e,s,ei,si)=>e.rir==null||e.k==='t'?'<span></span>':`<select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">${s.trir===0?'Fail':'~'+s.trir}</option>${[0,1,2,3,4,5].map(v=>`<option value="${v}" ${s.rir===v?'selected':''}>${v===5?'5+':v}</option>`).join('')}</select>`;
+  return`<h1>${esc(a.title)}</h1><p class="mute">Started ${new Date(a.start).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${dn} of ${all.length} sets logged</p><p class="mute">RIR is reps in reserve: how many more clean reps you had left. Log it and next session's targets adjust.</p>`+
+  a.ex.map((e,ei)=>`<div class="tile"><h2>${esc(e.n)}</h2><p class="mute">${e.mob?'Knee warm-up · ':''}${e.k==='t'?'timed':e.lo+'–'+e.hi+' reps'}${e.rir!=null&&e.k!=='t'?' · RIR '+e.rir+(e.fail?', last set to failure':''):''}${e.rest?' · rest '+e.rest+'s':''}</p><p class="note">${esc(e.note)}</p>
+  <div class="row hd"><span>Set</span><span>Previous</span><span>${e.k==='t'?'':'lb'}</span><span>${e.k==='t'?'Seconds':'Reps'}</span><span>${e.rir!=null&&e.k!=='t'?'RIR':''}</span><span></span></div>`+
+  e.sets.map((s,si)=>`<div class="row${s.done?' done':''}${s.trir===0?' fail':''}"><span>${si+1}</span><span class="mute">${esc(s.prev)}</span>${e.k==='t'?'<span></span>':`<input inputmode="decimal" aria-label="Weight, set ${si+1}" data-f="w" data-e="${ei}" data-s="${si}" value="${s.w??''}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<input inputmode="numeric" aria-label="${e.k==='t'?'Seconds':'Reps'}, set ${si+1}" data-f="${e.k==='t'?'t':'r'}" data-e="${ei}" data-s="${si}" value="${(e.k==='t'?s.t:s.r)??''}">${rirSel(e,s,ei,si)}<button class="chk" data-act="done" data-e="${ei}" data-s="${si}">${s.done?'Done':'Log'}</button></div>`).join('')+
+  `<div class="acts"><button data-act="addset" data-e="${ei}">Add set</button>${e.sets.length>1?`<button data-act="rmset" data-e="${ei}">Remove last set</button>`:''}</div></div>`).join('')+
+  `<div class="tile"><div class="acts"><button class="p" data-act="finish">Finish workout</button><button data-act="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button></div></div>`};
+
+const vHist=()=>`<h1>History</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>{const vol=h.ex.reduce((t,e)=>t+e.s.reduce((u,s)=>u+(s.w||0)*(s.r||0),0),0);
+  return`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute">${fd(h.date)} · ${h.min} min · ${Math.round(vol).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span>${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`}).join(''):'<p class="mute">No sessions yet.</p>');
+
+let pts=[];
+const vProg=()=>{const names=[...new Set(S.hist.flatMap(h=>h.ex.filter(e=>e.s.some(s=>s.w&&s.r)).map(e=>e.n)))].sort();
+  if(!names.includes(S.pex))S.pex=names[0];
+  pts=S.hist.filter(h=>h.ex.some(e=>e.n===S.pex)).map(h=>{const e=h.ex.find(x=>x.n===S.pex);const v=Math.max(0,...e.s.map(e1));return{d:h.date,v,s:e.s.find(x=>e1(x)===v)}}).filter(p=>p.v);
+  const best=pts.reduce((b,p)=>p.v>b.v?p:b,{v:0});
+  return`<h1>Progress</h1><div class="tile"><label class="mute" for="pex">Exercise</label><select id="pex">${names.map(n=>`<option ${n===S.pex?'selected':''}>${esc(n)}</option>`).join('')}</select>
+  ${best.v?`<p><span class="big">${Math.round(best.v)}</span> lb estimated 1RM<br><span class="mute">Best set ${fmt(best.s)} on ${fd(best.d)}</span></p>`:''}
+  <div class="fig"><svg id="chart" role="img" aria-label="Estimated one-rep max by session"></svg></div>
+  <ul class="list">${pts.slice().reverse().map(p=>`<li><span>${fd(p.d)} · ${fmt(p.s)}</span><span>${Math.round(p.v)} lb</span></li>`).join('')}</ul></div>`};
+
+const vData=()=>`<h1>Your data</h1><div class="tile"><h2>Back up</h2><p class="mute">Saved in this browser only, and it can be cleared. Copy this now and then and keep it somewhere safe.</p><textarea id="exp" readonly>${esc(JSON.stringify({hist:S.hist}))}</textarea><div class="acts"><button data-act="copy">Copy backup</button><span class="mute" id="cmsg"></span></div></div>
+  <div class="tile"><h2>Restore</h2><label class="mute" for="impf">Load a backup file</label><input type="file" id="impf" accept=".json,application/json"><p class="mute">Or paste one:</p><textarea id="imp" placeholder="Paste a backup here"></textarea><div class="acts"><button data-act="import">Restore from backup</button><span class="mute" id="imsg"></span></div></div>
+  <div class="tile"><h2>Start over</h2><p class="mute">Clears all logged sessions. Back up first.</p><div class="acts"><button data-act="reset">${armed==='reset'?'Tap again to reset':'Reset'}</button></div></div>`;
+
+const V={today:vToday,workout:vWork,history:vHist,progress:vProg,data:vData};
+const L={today:'Today',workout:'Workout',history:'History',progress:'Progress',data:'Data'};
+const cur=()=>{const h=location.hash.slice(1);return V[h]?h:(S.active?'workout':'today')};
+const go=v=>{if(location.hash.slice(1)===v)render();else location.hash=v;window.scrollTo(0,0)};
+
+const draw=()=>{const s=$('#chart');if(!s)return;const W=s.clientWidth,Ht=s.clientHeight;
+  if(pts.length<2){s.innerHTML=`<text x="8" y="24" fill="currentColor" font-size="14">Log this exercise twice to see a trend.</text>`;return}
+  const ys=pts.map(p=>p.v),mn=Math.min(...ys)*0.95,mx=Math.max(...ys)*1.05;
+  const X=i=>24+i*(W-48)/(pts.length-1),Y=v=>Ht-28-(v-mn)/(mx-mn||1)*(Ht-56);
+  s.innerHTML=`<polyline fill="none" stroke="currentColor" stroke-width="2" points="${pts.map((p,i)=>X(i)+','+Y(p.v)).join(' ')}"/>`+
+   pts.map((p,i)=>`<circle cx="${X(i)}" cy="${Y(p.v)}" r="4" fill="currentColor"/>`+(W>420||i===0||i===pts.length-1?`<text x="${X(i)}" y="${Y(p.v)-10}" text-anchor="middle" font-size="12" fill="currentColor">${Math.round(p.v)}</text>`:'')).join('')};
+const ro=new ResizeObserver(draw);
+
+const render=()=>{const v=cur();
+  $('#nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===v?'on':''}" data-act="nav" data-v="${k}">${L[k]}${k==='workout'&&S.active?' (live)':''}</button>`).join('');
+  $('#app').innerHTML=V[v]();
+  const s=$('#chart');if(s){ro.disconnect();ro.observe(s);draw()}};
+
+const tick=()=>{const el=$('#rest');if(!restEnd){el.hidden=true;return}
+  const left=Math.max(0,Math.ceil((restEnd-Date.now())/1000));el.hidden=false;
+  $('#rt').textContent=left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Go';
+  if(!left&&!tick.buzzed){tick.buzzed=1;beep();try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}}
+  if(Date.now()-restEnd>20000)restEnd=0};
+setInterval(tick,250);
+// iPhone web apps can't vibrate, so the rest timer beeps; the screen stays awake mid-workout so the timer keeps running
+let ac=null,wl=null;
+const unlock=()=>{try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state==='suspended')ac.resume()}catch(e){}
+  try{if(S.active&&!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})},()=>{})}catch(e){}};
+const beep=()=>{try{if(!ac)return;[0,0.25,0.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+t+0.2);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2)})}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.active){wl=null;unlock()}});
+
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
+  if(a!=='discard'&&a!=='reset')armed='';
+  if(a==='nav')go(v);
+  else if(a==='start')start(v);
+  else if(a==='done'){const e=S.active.ex[+b.dataset.e],s=e.sets[+b.dataset.s];s.done=!s.done;
+    if(s.done&&e.rest){restEnd=Date.now()+e.rest*1000;tick.buzzed=0}unlock();save();render()}
+  else if(a==='addset'){const e=S.active.ex[+b.dataset.e],l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,t:l.t,done:false,prev:'—'});save();render()}
+  else if(a==='rmset'){S.active.ex[+b.dataset.e].sets.pop();save();render()}
+  else if(a==='rest'){const n=+v;if(!n)restEnd=0;else{restEnd=Math.max(Date.now(),restEnd)+n*1000;tick.buzzed=0}tick()}
+  else if(a==='finish')finish();
+  else if(a==='discard'){if(armed==='discard'){armed='';S.active=null;restEnd=0;save();go('today')}else{armed='discard';render()}}
+  else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm;S=seed();S.warm=w;save();render()}else{armed='reset';render()}}
+  else if(a==='copy'){const t=$('#exp');try{navigator.clipboard.writeText(t.value).then(()=>$('#cmsg').textContent='Copied.',()=>{t.select();$('#cmsg').textContent='Selected. Copy it from the menu.'})}catch(e){t.select();$('#cmsg').textContent='Selected. Copy it from the menu.'}}
+  else if(a==='import'){try{const d=JSON.parse($('#imp').value);if(!Array.isArray(d.hist))throw 0;
+    S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));save();$('#imsg').textContent='Restored '+S.hist.length+' sessions.'}catch(e){$('#imsg').textContent='That does not look like a backup from this app.'}}
+});
+document.addEventListener('input',ev=>{const t=ev.target;
+  if(t.dataset.f&&S.active){const s=S.active.ex[+t.dataset.e].sets[+t.dataset.s];const x=t.value.trim();s[t.dataset.f]=x===''||isNaN(+x)?null:+x;save()}});
+document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.id==='warm'){S.warm=t.checked;save()}
+  if(t.id==='pex'){S.pex=t.value;save();render()}
+  if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x;$('#imsg').textContent='File loaded. Tap Restore to use it.'},()=>{$('#imsg').textContent='Could not read that file.'})}});
+window.addEventListener('hashchange',render);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+render();
+}
+</script>
+</body></html>
