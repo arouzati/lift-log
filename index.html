@@ -18,7 +18,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f5f5f3,#141414);--tile:light-dark(#fff,#222);--cell:light-dark(#f0f0ed,#2c2c2c);--ink:light-dark(#151515,#eee);--mute:light-dark(#5f5f5f,#a0a0a0);--line:light-dark(#dcdcd8,#3a3a3a);--ok:light-dark(#1f7a3d,#3fae6a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:160px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--tile);cursor:pointer}
 button.p{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -30,9 +30,9 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 </style></head><body>
 
 <style>
-.top{position:sticky;top:0;z-index:5;padding-top:env(safe-area-inset-top);background:var(--bg);border-bottom:1px solid var(--line)}
-.nav{display:flex;gap:4px;overflow-x:auto;max-width:640px;margin:0 auto;padding:8px 12px}
-.nav button{flex:none;border:0;background:none}.nav button.on{background:var(--tile);font-weight:600}
+.top{padding-top:env(safe-area-inset-top)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--tile);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px max(8px,calc(50% - 320px)) calc(6px + env(safe-area-inset-bottom))}
+.nav button{border:0;background:none;padding:0;min-height:48px;font-size:13px;color:var(--mute);white-space:nowrap}.nav button.on{background:var(--cell);color:var(--ink);font-weight:600}.nav .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:4px;vertical-align:middle}
 .test{max-width:640px;margin:0 auto;padding:4px 16px 8px;font-size:13px;color:var(--mute)}
 .wrap{max-width:640px;margin:0 auto;padding:16px}
 .tile{background:var(--tile);border-radius:12px;padding:16px;margin-bottom:12px}
@@ -55,17 +55,17 @@ h1{font-size:28px;line-height:1.1;margin:8px 0}h2{font-size:18px;margin:0 0 4px}
 .big{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
 .fig{position:relative;height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
-#rest{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--tile);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+#rest{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom));z-index:6;background:var(--tile);border-top:1px solid var(--line);padding:12px 16px}
 #rest .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #rest .t{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin-right:auto}
 label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}
 label.tg input{width:24px;min-height:24px}
 </style>
 <header class="top">
-  <nav class="nav" id="nav"></nav>
   <p class="test"><strong>Zoor</strong> · House of Strength. Early version: works now, design comes later. To bring in your Hevy history, open Data and load the backup file.</p>
 </header>
 <main class="wrap" id="app"></main>
+<nav class="nav" id="nav" aria-label="Sections"></nav>
 <div id="rest" hidden><div class="in"><span class="mute">Rest</span><span class="t" id="rt">0:00</span><button data-act="rest" data-v="-15">−15s</button><button data-act="rest" data-v="15">+15s</button><button data-act="rest" data-v="0">Skip</button></div></div>
 
 <script>
@@ -241,7 +241,7 @@ const draw=()=>{const s=$('#chart');if(!s)return;const W=s.clientWidth,Ht=s.clie
 const ro=new ResizeObserver(draw);
 
 const render=()=>{const v=cur();
-  $('#nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===v?'on':''}" data-act="nav" data-v="${k}">${L[k]}${k==='workout'&&S.active?' (live)':''}</button>`).join('');
+  $('#nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===v?'on':''}" data-act="nav" data-v="${k}">${L[k]}${k==='workout'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
   $('#app').innerHTML=V[v]();
   const s=$('#chart');if(s){ro.disconnect();ro.observe(s);draw()}};
 
