@@ -30,7 +30,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 <style>
 .top{padding-top:env(safe-area-inset-top)}
 .nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--tile);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;padding:6px max(8px,calc(50% - 320px)) calc(6px + env(safe-area-inset-bottom))}
-.nav button{border:0;background:none;padding:0;min-height:48px;font-size:13px;color:var(--mute);white-space:nowrap}.nav button.on{background:var(--cell);color:var(--ink);font-weight:600}.nav .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-left:4px;vertical-align:middle}
+.nav button{border:0;background:none;padding:0;min-height:52px;font-size:11px;color:var(--mute);white-space:nowrap;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}.nav button.on{background:var(--cell);color:var(--ink);font-weight:600}.nav .live{position:absolute;top:7px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--ok)}.row .chk{display:flex;align-items:center;justify-content:center;color:var(--mute)}
 .test{max-width:640px;margin:0 auto;padding:4px 16px 8px;font-size:13px;color:var(--mute)}
 .wrap{max-width:640px;margin:0 auto;padding:16px}
 .tile{background:var(--tile);border-radius:12px;padding:16px;margin-bottom:12px}
@@ -204,7 +204,7 @@ const vWork=()=>{const a=S.active;
   return`<h1>${esc(a.title)}</h1><p class="mute">Started ${new Date(a.start).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${dn} of ${all.length} sets logged</p><p class="mute">RIR is reps in reserve: how many more clean reps you had left. Log it and next session's targets adjust.</p>`+
   a.ex.map((e,ei)=>`<div class="tile"><h2>${esc(e.n)}</h2><p class="mute">${e.mob?'Knee warm-up · ':''}${e.k==='t'?'timed':e.lo+'–'+e.hi+' reps'}${e.rir!=null&&e.k!=='t'?' · RIR '+e.rir+(e.fail?', last set to failure':''):''}${e.rest?' · rest '+e.rest+'s':''}</p><p class="note">${esc(e.note)}</p>${e.adj?'<p class="note"><strong>'+esc(e.adj)+'</strong></p>':''}
   <div class="row hd"><span>Set</span><span>Previous</span><span>${e.k==='t'?'':'lb'}</span><span>${e.k==='t'?'Seconds':'Reps'}</span><span>${e.rir!=null&&e.k!=='t'?'RIR':''}</span><span></span></div>`+
-  e.sets.map((s,si)=>`<div class="row${s.done?' done':''}${s.trir===0?' fail':''}"><span>${si+1}</span><span class="mute">${esc(s.prev)}</span>${e.k==='t'?'<span></span>':`<input inputmode="decimal" aria-label="Weight, set ${si+1}" data-f="w" data-e="${ei}" data-s="${si}" value="${s.w??''}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<input inputmode="numeric" aria-label="${e.k==='t'?'Seconds':'Reps'}, set ${si+1}" data-f="${e.k==='t'?'t':'r'}" data-e="${ei}" data-s="${si}" value="${(e.k==='t'?s.t:s.r)??''}">${rirSel(e,s,ei,si)}<button class="chk" data-act="done" data-e="${ei}" data-s="${si}">${s.done?'Done':'Log'}</button></div>`).join('')+
+  e.sets.map((s,si)=>`<div class="row${s.done?' done':''}${s.trir===0?' fail':''}"><span>${si+1}</span><span class="mute">${esc(s.prev)}</span>${e.k==='t'?'<span></span>':`<input inputmode="decimal" aria-label="Weight, set ${si+1}" data-f="w" data-e="${ei}" data-s="${si}" value="${s.w??''}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<input inputmode="numeric" aria-label="${e.k==='t'?'Seconds':'Reps'}, set ${si+1}" data-f="${e.k==='t'?'t':'r'}" data-e="${ei}" data-s="${si}" value="${(e.k==='t'?s.t:s.r)??''}">${rirSel(e,s,ei,si)}<button class="chk" data-act="done" data-e="${ei}" data-s="${si}" aria-label="${s.done?'Logged, tap to undo':'Log set '+(si+1)}">${icon('check')}</button></div>`).join('')+
   `<div class="acts"><button data-act="addset" data-e="${ei}">Add set</button>${e.sets.length>1?`<button data-act="rmset" data-e="${ei}">Remove last set</button>`:''}</div></div>`).join('')+
   `<div class="tile"><div class="acts"><button class="p" data-act="finish">Finish workout</button><button data-act="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button></div></div>`};
 
@@ -226,6 +226,8 @@ const vData=()=>`<h1>Your data</h1><div class="tile"><h2>Back up</h2><p class="m
   <div class="tile"><h2>Start over</h2><p class="mute">Clears all logged sessions. Back up first.</p><div class="acts"><button data-act="reset">${armed==='reset'?'Tap again to reset':'Reset'}</button></div></div>`;
 
 const V={today:vToday,workout:vWork,history:vHist,progress:vProg,data:vData};
+const IC={today:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',workout:'<path d="M7 12h10M7 7v10M17 7v10M4 9.5v5M20 9.5v5"/>',history:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',progress:'<path d="M4 17l5-5 4 3 7-8M15 7h5v5"/>',data:'<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'};
+const icon=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const L={today:'Today',workout:'Workout',history:'History',progress:'Progress',data:'Data'};
 const cur=()=>{const h=location.hash.slice(1);return V[h]?h:(S.active?'workout':'today')};
 const go=v=>{if(location.hash.slice(1)===v)render();else location.hash=v;window.scrollTo(0,0)};
@@ -239,7 +241,7 @@ const draw=()=>{const s=$('#chart');if(!s)return;const W=s.clientWidth,Ht=s.clie
 const ro=new ResizeObserver(draw);
 
 const render=()=>{const v=cur();
-  $('#nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===v?'on':''}" data-act="nav" data-v="${k}">${L[k]}${k==='workout'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
+  $('#nav').innerHTML=Object.keys(V).map(k=>`<button class="${k===v?'on':''}" data-act="nav" data-v="${k}">${icon(k)}<span>${L[k]}</span>${k==='workout'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
   $('#app').innerHTML=V[v]();
   const s=$('#chart');if(s){ro.disconnect();ro.observe(s);draw()}};
 
