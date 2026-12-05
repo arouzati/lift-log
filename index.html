@@ -5,18 +5,16 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Zoor">
-<meta name="theme-color" content="#f5f5f3" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#141414" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#1a1a1a">
 <style>
 /* VOICE: plain working test build, function only (design pass comes later per DESIGN.md).
    IDEA: a gym notebook you fill in between sets.
    PICTURE: the live set table is the screen.
    COLOUR and TYPE: neutral system type; green only marks a logged set.
    LAYOUT: one column, phone first, rest timer pinned to the bottom. */
-:root{color-scheme:light dark;--bg:light-dark(#f5f5f3,#141414);--tile:light-dark(#fff,#222);--cell:light-dark(#f0f0ed,#2c2c2c);--ink:light-dark(#151515,#eee);--mute:light-dark(#5f5f5f,#a0a0a0);--line:light-dark(#dcdcd8,#3a3a3a);--ok:light-dark(#1f7a3d,#3fae6a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#1a1a1a;--tile:#242424;--cell:#2f2f2f;--ink:#dcdcd8;--mute:#a3a39e;--line:#3a3a3a;--ok:#3fae6a}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
