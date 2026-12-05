@@ -95,6 +95,7 @@ label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer
 .lg{margin-top:24px}.lg h2{margin:0 0 4px}.lib li{padding:0}.lib li[hidden]{display:none}.lib button{width:100%;border:0;background:none;border-radius:0;padding:0;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.lib button span:last-child{font-size:13px;white-space:nowrap;color:var(--mute)}
 .recs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.recs::-webkit-scrollbar{display:none}.recs .tile{flex:none;width:200px;margin:0}.recs .ic{color:var(--amber)}
 .pips{display:flex;gap:4px;margin:8px 0}.pips i{flex:1;height:6px;border-radius:3px;background:var(--cell)}.pips i.on{background:var(--teal)}
+.rowb{width:100%;border:0;background:none;border-radius:0;padding:0;min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.rowb span:last-child{display:flex;align-items:center;gap:4px;white-space:nowrap}.rowb .ic{width:20px;height:20px}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;list-style:none}details summary::-webkit-details-marker{display:none}
 .field{display:block;margin-top:12px}.field span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 </style></head><body>
@@ -364,10 +365,11 @@ const markers=()=>{const out=[],cut=new Date();cut.setDate(cut.getDate()-180);co
 const pillarL=(ms,p)=>{const t=ms.filter(m=>m.p===p&&m.L);return t.length?Math.floor(t.reduce((a,m)=>a+m.L,0)/t.length):0};
 const pips=L=>`<div class="pips" aria-label="Level ${L} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=L?'on':''}"></i>`).join('')}</div>`;
 const phead=()=>`<h1>Progress</h1><div class="seg" style="margin-top:0">${[['lv','Levels'],['ch','Charts']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-v="${k}">${l}</button>`).join('')}</div>`;
-const vLevels=()=>{
-  if(!S.me||editMe)return phead()+`<div class="tile"><h3>About you</h3><p class="mute" style="margin:4px 0 0">Levels compare you with people your own age and sex, so Zoor needs three things. They stay on this phone.</p>
+const meForm=()=>`<div class="tile"><h3>About you</h3><p class="mute" style="margin:4px 0 0">Levels compare you with people your own age and sex, so Zoor needs three things. They stay on this phone.</p>
    <label class="field"><span>Birth year</span><input id="pby" inputmode="numeric" maxlength="4" value="${S.me?S.me.by:''}" placeholder="e.g. 1990"></label><label class="field"><span>Sex, for the comparison tables</span><select id="psx"><option value="m" ${fem()?'':'selected'}>Male</option><option value="f" ${fem()?'selected':''}>Female</option></select></label><label class="field"><span>Bodyweight in lb</span><input id="pbw" inputmode="decimal" value="${S.me?S.me.bw:''}"></label>
    <div class="acts"><button class="p" data-act="psave">Save</button><span class="mute" id="pmsg"></span></div></div>`;
+const vLevels=()=>{
+  if(!S.me||editMe)return phead()+meForm();
   const ms=markers(),pl=PILLARS.map(p=>[p,pillarL(ms,p)]),ov=Math.min(...pl.map(x=>x[1])),weak=pl.slice().sort((a,b)=>a[1]-b[1])[0];
   if(be&&BM[be]){const b=BM[be],e=bmLast(be);return phead()+`<button class="back" data-act="bx">${icon('back')}Levels</button><h2 style="margin-top:0">${b.n}</h2><p>${b.how}</p>
    <div class="tile"><label class="field" style="margin:0"><span>Your result, ${b.u}</span><input id="bv" inputmode="decimal" value="${e?e.v:''}"></label>${b.timed?`<div class="acts"><button data-act="sw">Start stopwatch</button><strong class="big num" id="swt" style="font-size:28px;align-self:center"></strong></div>`:''}<div class="acts"><button class="p" data-act="bsave">Save result</button><span class="mute" id="bmsg"></span></div></div>
@@ -398,13 +400,24 @@ const vCharts=()=>{const names=[...new Set(S.hist.flatMap(h=>h.ex.filter(e=>e.s.
 
 const vProgress=()=>ptab==='ch'?vCharts():vLevels();
 const vHist=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Workout history</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute num">${fd(h.date)} · ${h.min} min · ${hsets(h)} sets · ${Math.round(hvol(h)).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`).join(''):'<p class="mute">No workouts yet.</p>');
-const vMore=()=>{if(sub&&sub.v==='history')return vHist();
-  return`<h1>More</h1><div class="tile" style="padding:0 16px"><ul class="list"><li><button class="q" style="text-decoration:none;color:var(--ink);padding:0" data-act="sub" data-v="history">Workout history</button><span class="mute num">${S.hist.length} workout${S.hist.length===1?'':'s'}</span></li></ul></div>
-  <h2>Settings</h2><div class="tile"><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label></div>
-  <h2>Backup</h2><div class="tile"><p class="mute" style="margin:0">Your history is stored on this phone only. Save a backup file to iCloud Drive or Files so you can restore it. ${S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No backup saved yet.'}</p><div class="acts"><button class="p" data-act="backup">Save backup file</button><button data-act="copy">Copy as text</button></div><p class="mute" id="bmsg" style="margin:8px 0 0"></p></div>
-  <div class="tile"><h3>Restore</h3><label class="field"><span>Load a backup file</span><input type="file" id="impf" accept=".json,application/json" style="padding:8px"></label><label class="field"><span>Or paste one</span><textarea id="imp"></textarea></label><div class="acts"><button data-act="import">Restore from backup</button><span class="mute" id="imsg"></span></div></div>
-  <div class="tile"><h3>Start over</h3><p class="mute" style="margin:4px 0 0">Clears every workout, routine and custom exercise. Back up first.</p><div class="acts"><button data-act="reset">${armed==='reset'?'Tap again to reset':'Reset'}</button></div></div>
-  <p class="mute sm">Zoor · House of Strength</p>`};
+const mrow=(label,right,v,act='sub')=>`<li style="padding:0"><button class="rowb" data-act="${act}" data-v="${v}"><span>${label}</span><span class="mute">${right||''}${icon('right')}</span></button></li>`;
+const msec=(title,rows)=>`<h2>${title}</h2><div class="tile" style="padding:0 16px"><ul class="list">${rows}</ul></div>`;
+const mback=`<button class="back" data-act="sub">${icon('back')}More</button>`;
+const vMore=()=>{const v=sub&&sub.v;
+  if(v==='history')return vHist();
+  if(v==='me')return mback+'<h1>About you</h1>'+meForm();
+  if(v==='warm')return mback+`<h1>Knee warm-up</h1><div class="tile"><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label><p class="mute" style="margin:8px 0 0">About 8 minutes: backward walk, tibialis raises, Patrick steps and ATG split squats. You can also switch it off for a single workout from the routine preview.</p></div>`;
+  if(v==='custom')return mback+`<h1>My exercises</h1><div class="tile">${S.custom.length?S.custom.map(c=>`<div class="ex"><div><strong>${esc(c.n)}</strong><br><span class="mute sm">${esc(c.g||'Other')} · ${META[c.c]}</span></div><button data-act="cdel" data-v="${esc(c.n)}" aria-label="Delete ${esc(c.n)}" style="padding:0;width:44px">${icon('x')}</button></div>`).join(''):'<span class="mute">You have not created any exercises. Use "Create your own exercise" when adding one to a routine or workout.</span>'}</div>`;
+  if(v==='backup')return mback+`<h1>Back up</h1><div class="tile"><p class="mute" style="margin:0">Your history is stored on this phone only. Save a backup file to iCloud Drive or Files so you can restore it. ${S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No backup saved yet.'}</p><div class="acts"><button class="p" data-act="backup">Save backup file</button><button data-act="copy">Copy as text</button></div><p class="mute" id="bmsg" style="margin:8px 0 0"></p></div>`;
+  if(v==='restore')return mback+`<h1>Restore</h1><div class="tile"><p class="mute" style="margin:0">Restoring replaces the workouts, routines and levels on this phone with the ones in the backup.</p><label class="field"><span>Load a backup file</span><input type="file" id="impf" accept=".json,application/json" style="padding:8px"></label><label class="field"><span>Or paste one</span><textarea id="imp"></textarea></label><div class="acts"><button data-act="import">Restore from backup</button><span class="mute" id="imsg"></span></div></div>`;
+  if(v==='reset')return mback+`<h1>Start over</h1><div class="tile"><p class="mute" style="margin:0">Clears every workout, routine, custom exercise and level on this phone. Back up first.</p><div class="acts"><button data-act="reset">${armed==='reset'?'Tap again to erase everything':'Erase everything'}</button></div></div>`;
+  if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p></div>`;
+  const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Never';
+  return`<h1>More</h1>`+
+  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm'))+
+  msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me')+mrow('Levels and rank','','progress','nav'))+
+  msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Start over','','reset'))+
+  msec('Zoor',mrow('About','','about'))};
 
 const V={dash:vDash,train:vTrain,workout:vLog,progress:vProgress,more:vMore};
 const TABS=[['dash','Dashboard'],['train','Workout'],['plus',''],['progress','Progress'],['more','More']];
@@ -473,7 +486,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='be'){be=v;render();window.scrollTo(0,0)}
   else if(a==='bx'){be=null;render()}
   else if(a==='pedit'){editMe=true;render();window.scrollTo(0,0)}
-  else if(a==='psave'){const by=+$('#pby').value,bw=+$('#pbw').value,y=new Date().getFullYear();if(!(by>=y-100&&by<=y-13)||!(bw>=60&&bw<=600)){$('#pmsg').textContent='Check the birth year and bodyweight.';return}S.me={by,sex:$('#psx').value,bw};editMe=false;save();render()}
+  else if(a==='psave'){const by=+$('#pby').value,bw=+$('#pbw').value,y=new Date().getFullYear();if(!(by>=y-100&&by<=y-13)||!(bw>=60&&bw<=600)){$('#pmsg').textContent='Check the birth year and bodyweight.';return}S.me={by,sex:$('#psx').value,bw};editMe=false;if(cur()==='more')sub=null;save();render()}
   else if(a==='sw'){if(!sw){sw=Date.now();b.textContent='Stop'}else{$('#bv').value=Math.round((Date.now()-sw)/1000);sw=null;b.textContent='Start stopwatch';$('#swt').textContent=''}}
   else if(a==='bsave'){const x=$('#bv').value.trim(),n=+x;if(x===''||isNaN(n)||n<0||(be==='sit'&&n>10)){$('#bmsg').textContent='Enter a number first.';return}S.bm=S.bm||{};(S.bm[be]=S.bm[be]||[]).push({d:today(),v:Math.round(n*10)/10});be=null;save();render()}
   else if(a==='plus'){pick=null;done=false;if(A)go('workout');else{const n=next();sub=n?{v:'routine',id:n.id}:null;go('train')}}
@@ -511,13 +524,14 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='donex'){done=false;render();window.scrollTo(0,0)}
   else if(a==='saver'){const s=S.sum,r=rt(s.key);if(r&&s.shape){r.ex=s.shape.map(x=>{const base=r.ex.find(e=>e.n===x.n)||libEx(x.n);return base?reshape(base,x.c):null}).filter(Boolean);s.changed=false;save();render()}}
   else if(a==='met'){met=v;render()}
+  else if(a==='cdel'){S.custom=S.custom.filter(c=>c.n!==v);save();render()}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
   else if(a==='import'){try{const d=JSON.parse($('#imp').value);if(!Array.isArray(d.hist))throw 0;
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
     if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;
     save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workouts.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}
-  else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm;S=seed();S.warm=w;save();render()}else{armed='reset';render()}}
+  else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm;S=seed();S.warm=w;sub=null;save();render()}else{armed='reset';render()}}
 });
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='q'){const q=t.value.trim().toLowerCase();document.querySelectorAll('.lg').forEach(g=>{let any=false;g.querySelectorAll('li').forEach(li=>{const ok=li.dataset.n.includes(q);li.hidden=!ok;any=any||ok});g.hidden=!any});return}
