@@ -159,8 +159,22 @@ let restEnd=0,armed='';
 const start=key=>{const r=R[key];const list=(key!=='M'&&S.warm?KOT:[]).concat(r.ex);
   S.active={key,title:r.name,start:Date.now(),ex:list.map(ex=>{const p=plan(ex),last=lastFor(ex.n)||[];
     const n=p.sets.length;
-    return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,note:p.note,sets:p.sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,rir:null,trir:ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}})};
+    return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,inc:ex.inc,adj:'',rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,note:p.note,sets:p.sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,pw:s.w,pr:s.r,rir:null,trir:ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}})};
   S.sum=null;save();go('workout')};
+
+// Set-to-set adjustment: when a logged set (with RIR) was easier or harder than planned, re-target the
+// remaining sets at that weight. The plan is always there first, so there is never a "calibrating" wait.
+const adjust=(e,si)=>{const s=e.sets[si];
+  if(e.k!=='w'||e.rir==null||!s.done||s.rir==null||!s.w||!s.r||s.pr==null||s.pw==null)return;
+  const diff=(s.r+s.rir)-(s.pr+s.trir)-Math.round((s.w-s.pw)/s.w*30);
+  const rest=e.sets.map((x,j)=>j).filter(j=>j>si&&!e.sets[j].done&&e.sets[j].pw===s.pw&&e.sets[j].pr!=null);
+  if(!rest.length)return;
+  const cl=v=>Math.max(e.lo,Math.min(e.hi,v));let w=s.pw,how='';
+  const want=e.sets[rest[0]].pr+diff;
+  if(want>e.hi&&diff>0){const w2=s.pw+(e.inc||5);const c2=Math.round(30*(s.pw*(1+(want+e.sets[rest[0]].trir)/30)/w2-1))-e.sets[rest[0]].trir;if(c2>=e.lo){w=w2;how='up to '+w2+' lb'}}
+  else if(want<e.lo&&diff<0){let w2=Math.round(s.pw*0.95/5)*5;if(w2>=s.pw)w2=s.pw-5;if(w2>0){w=w2;how='down to '+w2+' lb'}}
+  rest.forEach(j=>{const x=e.sets[j],cap=x.pr+diff+x.trir;x.w=w;x.r=cl(w===s.pw?x.pr+diff:Math.round(30*(s.pw*(1+cap/30)/w-1))-x.trir)});
+  e.adj=diff===0?'':'Set '+(si+1)+' was '+(diff>0?'easier':'harder')+' than planned ('+s.w+'×'+s.r+' with '+s.rir+' in reserve). Remaining sets moved '+(how||(diff>0?'up':'down')+' in reps')+'.'};
 
 const finish=()=>{const a=S.active;
   const ex=a.ex.map(e=>({n:e.n,s:e.sets.filter(s=>s.done).map(s=>e.k==='t'?{t:s.t}:s.rir!=null?{w:s.w,r:s.r,rir:s.rir}:{w:s.w,r:s.r})})).filter(e=>e.s.length);
@@ -190,7 +204,7 @@ const vWork=()=>{const a=S.active;
   const all=a.ex.flatMap(e=>e.sets),dn=all.filter(s=>s.done).length;
   const rirSel=(e,s,ei,si)=>e.rir==null||e.k==='t'?'<span></span>':`<select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">${s.trir===0?'Fail':'~'+s.trir}</option>${[0,1,2,3,4,5].map(v=>`<option value="${v}" ${s.rir===v?'selected':''}>${v===5?'5+':v}</option>`).join('')}</select>`;
   return`<h1>${esc(a.title)}</h1><p class="mute">Started ${new Date(a.start).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})} · ${dn} of ${all.length} sets logged</p><p class="mute">RIR is reps in reserve: how many more clean reps you had left. Log it and next session's targets adjust.</p>`+
-  a.ex.map((e,ei)=>`<div class="tile"><h2>${esc(e.n)}</h2><p class="mute">${e.mob?'Knee warm-up · ':''}${e.k==='t'?'timed':e.lo+'–'+e.hi+' reps'}${e.rir!=null&&e.k!=='t'?' · RIR '+e.rir+(e.fail?', last set to failure':''):''}${e.rest?' · rest '+e.rest+'s':''}</p><p class="note">${esc(e.note)}</p>
+  a.ex.map((e,ei)=>`<div class="tile"><h2>${esc(e.n)}</h2><p class="mute">${e.mob?'Knee warm-up · ':''}${e.k==='t'?'timed':e.lo+'–'+e.hi+' reps'}${e.rir!=null&&e.k!=='t'?' · RIR '+e.rir+(e.fail?', last set to failure':''):''}${e.rest?' · rest '+e.rest+'s':''}</p><p class="note">${esc(e.note)}</p>${e.adj?'<p class="note"><strong>'+esc(e.adj)+'</strong></p>':''}
   <div class="row hd"><span>Set</span><span>Previous</span><span>${e.k==='t'?'':'lb'}</span><span>${e.k==='t'?'Seconds':'Reps'}</span><span>${e.rir!=null&&e.k!=='t'?'RIR':''}</span><span></span></div>`+
   e.sets.map((s,si)=>`<div class="row${s.done?' done':''}${s.trir===0?' fail':''}"><span>${si+1}</span><span class="mute">${esc(s.prev)}</span>${e.k==='t'?'<span></span>':`<input inputmode="decimal" aria-label="Weight, set ${si+1}" data-f="w" data-e="${ei}" data-s="${si}" value="${s.w??''}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<input inputmode="numeric" aria-label="${e.k==='t'?'Seconds':'Reps'}, set ${si+1}" data-f="${e.k==='t'?'t':'r'}" data-e="${ei}" data-s="${si}" value="${(e.k==='t'?s.t:s.r)??''}">${rirSel(e,s,ei,si)}<button class="chk" data-act="done" data-e="${ei}" data-s="${si}">${s.done?'Done':'Log'}</button></div>`).join('')+
   `<div class="acts"><button data-act="addset" data-e="${ei}">Add set</button>${e.sets.length>1?`<button data-act="rmset" data-e="${ei}">Remove last set</button>`:''}</div></div>`).join('')+
@@ -249,7 +263,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');i
   if(a==='nav')go(v);
   else if(a==='start')start(v);
   else if(a==='done'){const e=S.active.ex[+b.dataset.e],s=e.sets[+b.dataset.s];s.done=!s.done;
-    if(s.done&&e.rest){restEnd=Date.now()+e.rest*1000;tick.buzzed=0}unlock();save();render()}
+    if(s.done&&e.rest){restEnd=Date.now()+e.rest*1000;tick.buzzed=0}if(s.done)adjust(e,+b.dataset.s);unlock();save();render()}
   else if(a==='addset'){const e=S.active.ex[+b.dataset.e],l=e.sets[e.sets.length-1];e.sets.push({w:l.w,r:l.r,t:l.t,done:false,prev:'—'});save();render()}
   else if(a==='rmset'){S.active.ex[+b.dataset.e].sets.pop();save();render()}
   else if(a==='rest'){const n=+v;if(!n)restEnd=0;else{restEnd=Math.max(Date.now(),restEnd)+n*1000;tick.buzzed=0}tick()}
@@ -261,7 +275,7 @@ document.addEventListener('click',ev=>{const b=ev.target.closest('[data-act]');i
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));save();$('#imsg').textContent='Restored '+S.hist.length+' sessions.'}catch(e){$('#imsg').textContent='That does not look like a backup from this app.'}}
 });
 document.addEventListener('input',ev=>{const t=ev.target;
-  if(t.dataset.f&&S.active){const s=S.active.ex[+t.dataset.e].sets[+t.dataset.s];const x=t.value.trim();s[t.dataset.f]=x===''||isNaN(+x)?null:+x;save()}});
+  if(t.dataset.f&&S.active){const s=S.active.ex[+t.dataset.e].sets[+t.dataset.s];const x=t.value.trim();s[t.dataset.f]=x===''||isNaN(+x)?null:+x;if(t.dataset.f==='rir'&&s.done){adjust(S.active.ex[+t.dataset.e],+t.dataset.s);save();render()}else save()}});
 document.addEventListener('change',ev=>{const t=ev.target;
   if(t.id==='warm'){S.warm=t.checked;save()}
   if(t.id==='pex'){S.pex=t.value;save();render()}
