@@ -71,7 +71,7 @@ body[data-v=workout] .top{display:none}body[data-kp]{padding-bottom:380px}
 .wst{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -16px 12px;padding:calc(8px + env(safe-area-inset-top)) 16px 0}
 .wst .wtop{margin:0;align-items:center}.rt{display:flex;align-items:center;gap:8px;border:0;background:none;padding:0 0 0 12px;color:var(--mute)}.rt strong{font-size:20px;font-variant-numeric:tabular-nums}.rt.run{color:var(--ink)}
 .rbar{height:4px;border-radius:2px;background:var(--cell);margin-top:4px;overflow:hidden}.rbar i{display:block;height:100%;width:0;background:var(--ink)}
-.rctl{margin:8px 0 0;justify-content:flex-end}
+.rctl{padding:4px 0 12px}.rctl .acts{margin-top:8px}.rctl p{margin:12px 0 8px;font-size:13px}.pre{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}.pre::-webkit-scrollbar{display:none}.pre button{flex:none;border-radius:22px;border:0;background:var(--cell);font-variant-numeric:tabular-nums}
 .row2 input.act{border-color:var(--ink);background:var(--bg)}
 #kp{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--tile);border-top:1px solid var(--line);padding:8px max(8px,calc(50% - 240px)) calc(8px + env(safe-area-inset-bottom))}
 .kr{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:0 4px 8px}.kr .mute{font-size:12px}
@@ -232,7 +232,7 @@ const vWork=()=>{const a=S.active;
   const nx=e.sets.findIndex(s=>!s.done);
   const badge=(s,si)=>{if(e.rir==null||T)return'';const v=s.rir!=null?s.rir:s.trir,c=RC(v);
     return`<label class="rir"><span style="${s.rir!=null?'background:'+c+';border-color:'+c+';color:#111':'border-color:'+c+';color:'+c}">${v===6?'6+':v}</span><select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">Target (${s.trir})</option>${[0,1,2,3,4,5,6].map(x=>`<option value="${x}" ${s.rir===x?'selected':''}>${x===6?'6+':x}${x===0?' · to failure':''}</option>`).join('')}</select></label>`};
-  return`<div class="wst"><div class="wtop"><span><strong id="el">0:00</strong> <span class="mute">· ${dn}/${all.length} sets</span></span><button class="rt" data-act="rtog" aria-label="Rest timer, tap to adjust">${icon('timer')}<strong id="rt">0:00</strong></button></div><div class="rbar"><i id="rb"></i></div>${rc?'<div class="acts rctl"><button data-act="rest" data-v="-15">−15s</button><button data-act="rest" data-v="15">+15s</button><button data-act="rest" data-v="0">Skip</button></div>':''}</div>
+  return`<div class="wst"><div class="wtop"><span><strong id="el">0:00</strong> <span class="mute">· ${dn}/${all.length} sets</span></span><button class="rt" data-act="rtog" aria-label="Rest timer, tap to adjust">${icon('timer')}<strong id="rt">0:00</strong></button></div><div class="rbar"><i id="rb"></i></div>${rc?'<div class="rctl"><div class="acts"><button data-act="rest" data-v="-10">−10s</button><button data-act="rest" data-v="10">+10s</button><button data-act="rest" data-v="0">Skip</button><button data-act="rtog" aria-label="Close">Close</button></div><p class="mute">Restart with a new timer</p><div class="pre">'+[30,45,60,90,120,150,180,240].map(x=>'<button data-act="rset" data-v="'+x+'">'+fm(x)+'</button>').join('')+'</div></div>':''}</div>
   <div class="strip">${a.ex.map((x,k)=>{const d=x.sets.every(s=>s.done);return`<button class="${k===ei?'on':''}${d?' dn':''}" data-act="go" data-v="${k}" aria-label="${esc(x.n)}${d?', done':''}"><span class="n">${d?icon('check'):k+1}</span><span>${esc(short(x.n))}</span></button>`}).join('')}</div>
   <h1 class="exn">${esc(e.n)}</h1>
   <p class="mute">${nx<0?'All sets logged':'Set '+(nx+1)+' of '+e.sets.length}${e.mob?' · knee warm-up':''}${e.rest?' · rest '+e.rest+'s':''}</p>
@@ -320,7 +320,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input');
   if(inp&&S.active){kp={s:+inp.dataset.s,f:inp.dataset.f,fresh:true};unlock();render();const t=document.querySelector('.row2 input.act');if(t)t.scrollIntoView({block:'center'});return}
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v;
-  if(a!=='k'&&a!=='rest'&&a!=='rtog')kp=null;
+  if(a!=='k'&&a!=='rest'&&a!=='rtog'&&a!=='rset')kp=null;
   if(a!=='discard'&&a!=='reset')armed='';
   if(a==='nav')go(v);
   else if(a==='start')start(v);
@@ -331,6 +331,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='rmset'){S.active.ex[+b.dataset.e].sets.pop();save();render()}
   else if(a==='rest'){const n=+v;if(!n)restEnd=0;else{restEnd=Math.max(Date.now(),restEnd)+n*1000;restTot=Math.max(restTot,restEnd-Date.now());tick.buzzed=0}tick()}
   else if(a==='rtog'){rc=!rc;render()}
+  else if(a==='rset'){restEnd=Date.now()+v*1000;restTot=v*1000;tick.buzzed=0;rc=false;unlock();render();tick()}
   else if(a==='k')key(v);
   else if(a==='finish')finish();
   else if(a==='discard'){if(armed==='discard'){armed='';S.active=null;restEnd=0;save();go('today')}else{armed='discard';render()}}
