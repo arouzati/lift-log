@@ -140,11 +140,34 @@ const META={'!':'5–8 reps','.':'10–15 reps','*':'bodyweight','~':'timed','':
 
 const seedRoutines=extra=>Object.entries(R0).map(([id,r])=>({id,name:r.name,rot:id!=='M',nowarm:id==='M',ex:r.ex.concat(((extra||{})[id]||[]).map(n=>findDef(n,[])).filter(Boolean))}));
 const findDef=(name,custom)=>{const c=(custom||[]).find(x=>x.n===name);if(c)return mkDef(c.c,c.n);for(const g of GROUPS)for(const raw of LIB[g].split('|'))if(rawN(raw)===name)return mkDef(rawC(raw),name);return null};
-const seed=()=>({hist:[],active:null,warm:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
-let S=null;try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!Array.isArray(S.hist))S=seed();
-if(!Array.isArray(S.routines)){S.routines=seedRoutines(S.extra);delete S.extra}
-if(!Array.isArray(S.custom))S.custom=[];
+const seed=()=>({ver:DATA_VER,hist:[],active:null,warm:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
+// Data versioning. S.ver says which shape the saved data is in.
+// To change the shape later: add one step to the end of MIG. Nothing else to bump.
+// Each step runs once, in order, and must be safe to run twice.
+// The key name never changes: renaming it would hide all saved history.
+const MIG=[
+ // 0 -> 1: data saved before versioning. Fill in missing parts, keep everything else.
+ d=>{if(!Array.isArray(d.hist))d.hist=[];
+  if(!Array.isArray(d.routines)){d.routines=seedRoutines(d.extra);delete d.extra}
+  if(!Array.isArray(d.custom))d.custom=[]}
+];
+const DATA_VER=MIG.length;
+// Bring any saved or restored data up to DATA_VER. Works on a copy, so a failed
+// step leaves the original untouched. Data from a newer app version is left alone.
+const migrate=d=>{const v=Number.isInteger(d.ver)?d.ver:0;if(v>=DATA_VER)return d;
+  const c=JSON.parse(JSON.stringify(d));for(let i=v;i<DATA_VER;i++){MIG[i](c);c.ver=i+1}return c};
+let S=null;const saved=localStorage.getItem(KEY);
+try{S=JSON.parse(saved)}catch(e){}
+if(saved&&(!S||typeof S!=='object'||!Array.isArray(S.hist))){
+  // Saved data exists but can't be read. Park a copy before starting fresh, so it isn't lost.
+  try{localStorage.setItem(KEY+'.unreadable',saved)}catch(e){}S=null}
+if(!S)S=seed();
+else if(!(S.ver>=DATA_VER)){
+  try{const m=migrate(S);
+    // Keep the last pre-upgrade copy as a safety net (one slot, overwritten each upgrade).
+    try{localStorage.setItem(KEY+'.before-upgrade',saved)}catch(e){}
+    S=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  }catch(e){console.error('Data upgrade failed; using data as saved',e)}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const libEx=n=>findDef(n,S.custom);
 const groupOf=n=>{const c=S.custom.find(x=>x.n===n);if(c)return c.g||'Other';for(const g of GROUPS)if(LIB[g].split('|').some(r=>rawN(r)===n))return g;return'Other'};
@@ -470,7 +493,7 @@ const unlock=()=>{try{if(!ac){ac=new (window.AudioContext||window.webkitAudioCon
 const beep=()=>{try{if(!ac)return;[0,0.25,0.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+t+0.2);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2)})}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.active){wl=null;unlock()}});
 
-const backupData=()=>JSON.stringify({app:'zoor',hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm});
+const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm});
 const backed=m=>{S.lastBackup=Date.now();S.sinceBackup=0;save();render();const el=$('#bmsg');if(el)el.textContent=m};
 const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();let file=null;try{file=new File([data],name,{type:'application/json'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Zoor backup'}).then(()=>backed('Saved.'),()=>{});return}
@@ -529,7 +552,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='cdel'){S.custom=S.custom.filter(c=>c.n!==v);save();render()}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
-  else if(a==='import'){try{const d=JSON.parse($('#imp').value);if(!Array.isArray(d.hist))throw 0;
+  else if(a==='import'){try{let d=JSON.parse($('#imp').value);if(!d||!Array.isArray(d.hist))throw 0;d=migrate(d);
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
     if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;
     save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workouts.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}

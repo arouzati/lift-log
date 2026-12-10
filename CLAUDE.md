@@ -16,7 +16,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 1. **Nothing is published until Amir says "update".** Pushing to `main` publishes to the live app. Commit locally. Do not push until he says the word.
 2. **Never submit, enroll, buy, publish or post anything.** No App Store submission. No Apple Developer enrollment. No Small Business Program application. Amir does those himself.
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
-4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog`. Do not rename the key. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
+4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
 6. **Bump the cache name in `sw.js`** (now `liftlog-v20`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
