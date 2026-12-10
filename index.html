@@ -96,6 +96,7 @@ label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer
 /* picker and complete */
 .lg{margin-top:24px}.lg h2{margin:0 0 4px}.lib li{padding:0}.lib li[hidden]{display:none}.lib button{width:100%;border:0;background:none;border-radius:0;padding:0;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.lib button span:last-child{font-size:13px;white-space:nowrap;color:var(--mute)}
 .recs{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:0 16px 4px;scrollbar-width:none}.recs::-webkit-scrollbar{display:none}.recs .tile{flex:none;width:200px;margin:0}.recs .ic{color:var(--amber)}
+.tri{display:block;width:100%;max-width:340px;margin:4px auto 8px;font-family:inherit}
 .pips{display:flex;gap:4px;margin:8px 0}.pips i{flex:1;height:6px;border-radius:3px;background:var(--cell)}.pips i.on{background:var(--teal)}
 .rowb{width:100%;border:0;background:none;border-radius:0;padding:0;min-height:52px;display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.rowb span:last-child{display:flex;align-items:center;gap:4px;white-space:nowrap}.rowb .ic{width:20px;height:20px}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;list-style:none}details summary::-webkit-details-marker{display:none}
@@ -271,7 +272,7 @@ const vDash=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
   ${resumeTile()}${backupDue()?`<div class="tile"><h3>Back up your history</h3><p class="mute" style="margin:4px 0 0">${S.sinceBackup} workouts since your last backup. It only lives on this phone.</p><div class="acts"><button class="p" data-act="backup">Save backup file</button></div></div>`:''}
   <div class="tile"><h3>This week</h3><div class="rings">${ring(dG.size,tG.size,'var(--blue)')}${ring(dS,tS,'var(--coral)',1)}${ring(dEx.size,tEx.size,'var(--teal)')}</div>
   <div class="rings" style="margin:0"><div>Muscle groups<br><span class="mute sm">${tG.size} target</span></div><div>Sets<br><span class="mute sm">${tS} target</span></div><div>Exercises<br><span class="mute sm">${tEx.size} target</span></div></div></div>
-  ${S.me?(()=>{const ms=markers(),pl=PILLARS.map(p=>[p,pillarL(ms,p)]),ov=Math.min(...pl.map(x=>x[1]));return`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><span class="mute sm">Your rank</span><h3>${RANKS[ov]}</h3></div>${icon('right')}</div>${pips(ov)}</button>`})():`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><h3>Find your level</h3><span class="mute">Six short tests across cardio, strength and mobility</span></div>${icon('right')}</div></button>`}
+  ${S.me?(()=>{const{ov}=rankOf(markers());return`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><span class="mute sm">Your rank</span><h3>${RANKS[ov]}</h3></div>${icon('right')}</div>${pips(ov)}</button>`})():`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><h3>Find your level</h3><span class="mute">Six short tests across cardio, strength and mobility</span></div>${icon('right')}</div></button>`}
   ${nx&&!S.active?rCard(nx,'Next up · about '+estMin(nx.ex,S.warm&&!nx.nowarm)+' min'):''}
   <h2>Best lifts</h2><div class="tile">${best.length?'<span class="mute sm">Estimated one-rep max</span>'+best.map(b=>`<div class="rec"><span>${esc(short(b.n))}</span><span><i style="width:${Math.max(4,b.v/best[0].v*100)}%"></i></span><span class="num">${Math.round(b.v)} lb</span></div>`).join(''):'<span class="mute">Log a workout to see your best lifts here.</span>'}</div>
   <h2>Insights</h2><div class="grid2">
@@ -340,7 +341,7 @@ const vDone=()=>{const s=S.sum,recs=s.ex.flatMap(e=>e.rec.map(r=>({...r,n:e.n}))
 // ---------- Levels: benchmarks linked to long-term health ----------
 // Standards are provisional: VO2 max uses approximate FRIEND-registry medians by age and sex; balance scales with
 // published age norms; strength, hang and squat-hold tiers are common coaching standards, eased 1% a year past 40.
-const RANKS=['Unranked','Beginner','Novice','Intermediate','Advanced','Elite'];
+const RANKS=['Getting started','Beginner','Novice','Intermediate','Advanced','Elite'];
 const age=()=>S.me&&S.me.by?new Date().getFullYear()-S.me.by:null,fem=()=>!!S.me&&S.me.sex==='f';
 const ageF=()=>{const a=age()||30;return a<=40?1:Math.max(0.6,1-0.01*(a-40))};
 const balF=()=>{const a=age()||30;return a<40?1:a<50?0.9:a<60?0.55:a<70?0.3:0.2};
@@ -366,18 +367,28 @@ const markers=()=>{const out=[],cut=new Date();cut.setDate(cut.getDate()-180);co
   return out};
 const pillarL=(ms,p)=>{const t=ms.filter(m=>m.p===p&&m.L);return t.length?Math.floor(t.reduce((a,m)=>a+m.L,0)/t.length):0};
 const pips=L=>`<div class="pips" aria-label="Level ${L} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=L?'on':''}"></i>`).join('')}</div>`;
+// Overall rank: the weakest tested pillar sets it (balance). Untested pillars don't block it. One logged workout earns level 1.
+const rankOf=ms=>{const pl=PILLARS.map(p=>[p,pillarL(ms,p)]),t=pl.filter(x=>x[1]);return{pl,ov:Math.max(S.hist.length?1:0,t.length?Math.min(...t.map(x=>x[1])):0),weak:t.length?t.slice().sort((a,b)=>a[1]-b[1])[0]:null,miss:pl.filter(x=>!x[1]).map(x=>x[0])}};
+// Level triangle: strength top, cardio bottom left, mobility bottom right. Five rings, the athlete's shape inside, rank in the middle.
+const PSHORT={'Cardio':'Cardio','Strength':'Strength','Mobility and balance':'Mobility'};
+const triSvg=(pl,ov)=>{const cx=160,cy=160,R=115,ang={'Strength':-90,'Cardio':150,'Mobility and balance':30},pt=(p,r)=>{const a=ang[p]*Math.PI/180;return[cx+r*Math.cos(a),cy+r*Math.sin(a)]},f=n=>n.toFixed(1),poly=r=>PILLARS.map(p=>pt(p,r).map(f).join(',')).join(' ');
+  const rings=[1,2,3,4,5].map(i=>`<polygon points="${poly(R*i/5)}" fill="none" stroke="var(--line)" stroke-width="${i===5?1.5:1}"/>`).join(''),axes=PILLARS.map(p=>{const[x,y]=pt(p,R);return`<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="var(--line)"/>`}).join('');
+  const sp=pl.map(([p,L])=>pt(p,R*L/5).map(f).join(',')).join(' '),dots=pl.filter(x=>x[1]).map(([p,L])=>{const[x,y]=pt(p,R*L/5);return`<circle cx="${f(x)}" cy="${f(y)}" r="4" fill="var(--teal)"/>`}).join('');
+  const lab=pl.map(([p,L])=>{const[x,y]=pt(p,R+18),top=p==='Strength',anc=top?'middle':p==='Cardio'?'start':'end',x2=top?x:p==='Cardio'?x-14:x+14,y2=top?y-14:y+16;return`<text x="${f(x2)}" y="${f(y2)}" text-anchor="${anc}" fill="var(--ink)" font-size="13" font-weight="600">${PSHORT[p]}</text><text x="${f(x2)}" y="${f(y2+16)}" text-anchor="${anc}" fill="var(--mute)" font-size="12">${L?'Level '+L:'Not tested yet'}</text>`}).join('');
+  return`<svg class="tri" viewBox="0 0 320 266" role="img" aria-label="Your rank: ${RANKS[ov]}. ${pl.map(([p,L])=>p+' '+(L?'level '+L:'not tested yet')).join(', ')}.">${rings}${axes}<polygon points="${sp}" fill="var(--teal)" fill-opacity=".28" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>${dots}${lab}<text x="${cx}" y="${cy+8}" text-anchor="middle" fill="var(--ink)" font-size="${RANKS[ov].length>12?17:20}" font-weight="700" paint-order="stroke" stroke="var(--tile)" stroke-width="4">${RANKS[ov]}</text></svg>`};
 const phead=()=>`<h1>Progress</h1><div class="seg" style="margin-top:0">${[['lv','Levels'],['ch','Charts']].map(([k,l])=>`<button class="${ptab===k?'on':''}" data-act="ptab" data-v="${k}">${l}</button>`).join('')}</div>`;
 const meForm=()=>`<div class="tile"><h3>About you</h3><p class="mute" style="margin:4px 0 0">Levels compare you with people your own age and sex, so Zoor needs three things. They stay on this phone.</p>
    <label class="field"><span>Birth year</span><input id="pby" inputmode="numeric" maxlength="4" value="${S.me?S.me.by:''}" placeholder="e.g. 1990"></label><label class="field"><span>Sex, for the comparison tables</span><select id="psx"><option value="m" ${fem()?'':'selected'}>Male</option><option value="f" ${fem()?'selected':''}>Female</option></select></label><label class="field"><span>Bodyweight in lb</span><input id="pbw" inputmode="decimal" value="${S.me?S.me.bw:''}"></label>
    <div class="acts"><button class="p" data-act="psave">Save</button><span class="mute" id="pmsg"></span></div></div>`;
 const vLevels=()=>{
   if(!S.me||editMe)return phead()+meForm();
-  const ms=markers(),pl=PILLARS.map(p=>[p,pillarL(ms,p)]),ov=Math.min(...pl.map(x=>x[1])),weak=pl.slice().sort((a,b)=>a[1]-b[1])[0];
+  const ms=markers(),{pl,ov,weak,miss}=rankOf(ms);
   if(be&&BM[be]){const b=BM[be],e=bmLast(be);return phead()+`<button class="back" data-act="bx">${icon('back')}Levels</button><h2 style="margin-top:0">${b.n}</h2><p>${b.how}</p>
    <div class="tile"><label class="field" style="margin:0"><span>Your result, ${b.u}</span><input id="bv" inputmode="decimal" value="${e?e.v:''}"></label>${b.timed?`<div class="acts"><button data-act="sw">Start stopwatch</button><strong class="big num" id="swt" style="font-size:28px;align-self:center"></strong></div>`:''}<div class="acts"><button class="p" data-act="bsave">Save result</button><span class="mute" id="bmsg"></span></div></div>
    <div class="tile"><h3>Levels for you</h3><ul class="list" style="margin-top:8px">${b.th().map((t,i)=>`<li><span>${RANKS[i+2]}</span><span class="num mute">${b.low?t+' or lower':t+(i===3&&be==='sit'?'':' or more')}</span></li>`).join('')}</ul></div>`}
-  return phead()+`<div class="tile"><span class="mute sm">Your rank</span><div class="big" style="font-size:32px;margin:4px 0">${RANKS[ov]}</div>${pips(ov)}<p class="mute" style="margin:0">${ov?'Your rank is set by your weakest pillar, '+weak[0].toLowerCase()+'.':'Test at least one marker in every pillar to get ranked. Missing: '+pl.filter(x=>!x[1]).map(x=>x[0].toLowerCase()).join(', ')+'.'}</p></div>`+
-  pl.map(([p,L])=>`<h2>${p}</h2><div class="tile"><div class="hrow"><strong>${RANKS[L]}</strong><span class="mute sm">${L?'Level '+L+' of 5':'Not tested'}</span></div>${pips(L)}`+
+  const lw=s=>{const t=s.map(x=>PSHORT[x].toLowerCase());return t.length>1?t.slice(0,-1).join(', ')+' and '+t[t.length-1]:t[0]};
+  return phead()+`<div class="tile"><span class="mute sm">Your rank</span>${triSvg(pl,ov)}<p class="mute" style="margin:0">${!ov?'Log one workout to reach Beginner.':!weak?'One logged workout makes you a Beginner.':'Your rank follows your weakest '+(miss.length?'tested ':'')+'pillar, '+weak[0].toLowerCase()+'.'}${miss.length?' Test '+lw(miss)+' to fill in your shape.':''}</p></div>`+
+  pl.map(([p,L])=>`<h2>${p}</h2><div class="tile"><div class="hrow"><strong>${L?RANKS[L]:'Not tested yet'}</strong><span class="mute sm">${L?'Level '+L+' of 5':''}</span></div>${pips(L)}`+
    ms.filter(m=>m.p===p).map(m=>{const nx=m.L&&m.L<5?m.th[m.L-1]:null,old=m.d&&(Date.now()-pd(m.d).getTime())>90*864e5;
     return`<div class="ex"><div><strong>${m.n}</strong><br><span class="mute sm">${m.v==null?(m.test?'Not tested yet':(S.me.bw?'No lift logged in the last 6 months':'Add your bodyweight')):RANKS[m.L]+(nx!=null?' · next at '+nx+(m.low?' or lower':''):' · top level')+(old&&m.test?' · retest due':'')}</span></div><div style="text-align:right;white-space:nowrap">${m.v==null?'':`<strong class="num">${m.v}</strong> <span class="mute sm">${m.u}</span><br>`}${m.test?`<button class="q" data-act="be" data-v="${m.id}">${m.v==null?'Test':'Update'}</button>`:m.lift?`<span class="mute sm num">${m.lift} lb est. 1RM</span>`:''}</div></div>`}).join('')+
    `<p class="mute sm" style="margin:8px 0 0;padding-top:12px;border-top:1px solid var(--line)">${LEVER[p]}</p></div>`).join('')+
