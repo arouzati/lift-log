@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v21`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v22`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,11 +66,7 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-1. **Rest times by exercise type, plus a rest picker.** Heavy barbell lifts 3:00, other compounds 2:00, isolation and bodyweight 1:00, timed holds 0:30. Routines still on the old blanket 90 s move to these once. Each exercise in Edit routine gets a "Rest" picker (none to 4:00). NOTE: this was built in a chat session (commit 86c8859) but that commit is NOT in this repo. Rebuild it. Open question for Amir: raise isolation and bodyweight to 1:30?
-2. **Auto go to the next exercise** when the last set is logged. To settle: move at once or after a short pause. Keep the rest timer running across the move.
-3. **Exercise strip order.** Current exercise always first, at the left edge. Finished exercises (all sets green) move to the end. Display only. The logged order stays as done.
-4. **No more "Unranked".** Friendlier starting label (proposed "Getting started", Amir to confirm). One logged workout earns level 1. Untested pillars read "Not tested yet" and do not block the rank.
-5. **Three-pillar level triangle.** Strength top, cardio bottom left, mobility bottom right. Five rings for five levels. The athlete's shape drawn inside. Rank label in the middle. Overall rank follows the weakest pillar (balance).
+Empty. Published 2026-12-10 as liftlog-v22: saved-data versioning (MIG steps), rest times by type with a Rest picker (isolation and bodyweight 1:30), auto-advance to the next exercise (1.5 s pause), exercise strip order, "Getting started" replaces "Unranked", three-pillar level triangle.
 
 ## Later, not in the queue
 
@@ -113,5 +109,3 @@ These came from a reel. Muse is verifying them. Treat as cautions, not facts.
 
 - Monetization and price.
 - Individual vs Organization for Apple.
-- Wording of the starting level label.
-- Rest time for isolation and bodyweight (1:00 or 1:30).
