@@ -63,7 +63,7 @@ button.tile{display:block;width:100%;text-align:left;border:0;min-height:0}
 .ex{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.ex:first-of-type{border-top:0}
 .bd{display:inline-flex;width:22px;height:22px;border-radius:50%;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#111;margin-left:4px}
 .er{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 0;border-top:1px solid var(--line)}.er:first-of-type{border-top:0}
-.er .ctl{display:flex;gap:4px;align-items:center;flex-wrap:wrap;grid-column:1/-1}.er .ctl button{padding:0;width:44px}.er .ctl select{width:auto;flex:1}
+.er .ctl{display:flex;gap:4px;align-items:center;flex-wrap:wrap;grid-column:1/-1}.er .ctl button{padding:0;width:44px}.er .ctl select{width:auto;min-width:0;flex:1 1 calc(50% - 2px);order:-1;margin-bottom:4px}
 label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}label.tg input{width:24px;min-height:24px;flex:none}
 /* logging */
 .wst{position:sticky;top:0;z-index:5;background:var(--bg);margin:0 -16px 12px;padding:calc(8px + env(safe-area-inset-top)) 16px 0}
@@ -135,10 +135,17 @@ const LIB={
  'Knees and mobility':'~Backward Walk (sled or treadmill)|*Tibialis Raise|*Patrick Step (per leg)|*Poliquin Step Up|*ATG Split Squat (per leg)|*Reverse Nordic|*Nordic Curl|*Elephant Walk|Jefferson Curl|*Single Leg Calf Raise|~Wall Sit|~Deep Squat Hold|~Couch Stretch (per side)'};
 const GROUPS=Object.keys(LIB);
 const rawC=r=>'!.*~'.includes(r[0])?r[0]:'',rawN=r=>rawC(r)?r.slice(1):r;
-const mkDef=(c,n)=>c==='!'?E(n,'-,-,-',{lo:5,hi:8,inc:10,rest:180}):c==='.'?E(n,'-,-,-',{lo:10,hi:15,rest:60,...ISO}):c==='*'?E(n,'-,-,-',{...BW,lo:8,hi:15,rest:60,rir:1}):c==='~'?E(n,'t60,t60',{k:'t',rest:30,rir:null}):E(n,'-,-,-',{rest:120});
+// Default rest by exercise type, in seconds. Isolation and bodyweight share one value (RIB).
+const RIB=90,REST={'!':180,'':120,'.':RIB,'*':RIB,'~':30};
+const mkDef=(c,n)=>c==='!'?E(n,'-,-,-',{lo:5,hi:8,inc:10,rest:REST['!']}):c==='.'?E(n,'-,-,-',{lo:10,hi:15,rest:REST['.'],...ISO}):c==='*'?E(n,'-,-,-',{...BW,lo:8,hi:15,rest:REST['*'],rir:1}):c==='~'?E(n,'t60,t60',{k:'t',rest:REST['~'],rir:null}):E(n,'-,-,-',{rest:REST['']});
+// Type code of an exercise: custom or library prefix, else guessed from its kind
+const typeOf=(ex,custom)=>{const c=(custom||[]).find(x=>x.n===ex.n);if(c)return c.c||'';for(const g of GROUPS)for(const raw of LIB[g].split('|'))if(rawN(raw)===ex.n)return rawC(raw);return ex.k==='t'?'~':ex.k==='bw'?'*':ex.fail?'.':''};
+// Exercises still on an old code default get the rest for their type:
+// the blanket 90 s, bodyweight 45 s, and isolation or bodyweight 60 s
+const restFix=(routines,custom)=>(routines||[]).forEach(r=>(r.ex||[]).forEach(ex=>{const t=typeOf(ex,custom);if(ex.rest===90||(ex.rest===45&&ex.k==='bw')||(ex.rest===60&&(t==='.'||t==='*')))ex.rest=REST[t]}));
 const META={'!':'5–8 reps','.':'10–15 reps','*':'bodyweight','~':'timed','':'8–12 reps'};
 
-const seedRoutines=extra=>Object.entries(R0).map(([id,r])=>({id,name:r.name,rot:id!=='M',nowarm:id==='M',ex:r.ex.concat(((extra||{})[id]||[]).map(n=>findDef(n,[])).filter(Boolean))}));
+const seedRoutines=extra=>{const rs=Object.entries(R0).map(([id,r])=>({id,name:r.name,rot:id!=='M',nowarm:id==='M',ex:r.ex.concat(((extra||{})[id]||[]).map(n=>findDef(n,[])).filter(Boolean)).map(e=>({...e}))}));restFix(rs);return rs};
 const findDef=(name,custom)=>{const c=(custom||[]).find(x=>x.n===name);if(c)return mkDef(c.c,c.n);for(const g of GROUPS)for(const raw of LIB[g].split('|'))if(rawN(raw)===name)return mkDef(rawC(raw),name);return null};
 const seed=()=>({ver:DATA_VER,hist:[],active:null,warm:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
 // Data versioning. S.ver says which shape the saved data is in.
@@ -149,7 +156,9 @@ const MIG=[
  // 0 -> 1: data saved before versioning. Fill in missing parts, keep everything else.
  d=>{if(!Array.isArray(d.hist))d.hist=[];
   if(!Array.isArray(d.routines)){d.routines=seedRoutines(d.extra);delete d.extra}
-  if(!Array.isArray(d.custom))d.custom=[]}
+  if(!Array.isArray(d.custom))d.custom=[]},
+ // 1 -> 2: rest by exercise type. Routines still on the old blanket rest move once.
+ d=>restFix(d.routines,d.custom)
 ];
 const DATA_VER=MIG.length;
 // Bring any saved or restored data up to DATA_VER. Works on a copy, so a failed
@@ -319,10 +328,13 @@ const vRoutine=r=>{const warm=S.warm&&!r.nowarm,gs={};r.ex.forEach(e=>{const g=g
   <div class="tile">${r.ex.length?r.ex.map(ex=>{const p=plan(ex),top=ex.k==='w'?Math.max(0,...p.sets.map(s=>s.w||0)):0;return`<div class="ex"><div><strong>${esc(ex.n)}</strong><br><span class="mute">${exLine(ex)}${top?' · '+top+' lb':''}${p.bump?' · weight up':''}</span></div><div style="white-space:nowrap">${badges(ex)}</div></div>`}).join(''):'<span class="mute">No exercises yet. Tap Edit to add some.</span>'}</div>
   ${r.ex.length?`<div class="pin"><button class="p" data-act="start" data-v="${esc(r.id)}">${S.active?'Replace current workout':'Start workout'}</button></div>`:''}`};
 
+const RSTEPS=[0,15,30,45,60,75,90,105,120,150,180,210,240];
+const restSel=(ex,i)=>{const cur=ex.rest||0,opts=RSTEPS.includes(cur)?RSTEPS:RSTEPS.concat(cur).sort((a,b)=>a-b);
+  return`<select data-f="rest" data-i="${i}" aria-label="Rest after each set">${opts.map(x=>`<option value="${x}" ${x===cur?'selected':''}>${x?'Rest '+fm(x):'No rest'}</option>`).join('')}</select>`};
 const vEdit=r=>`<button class="back" data-act="sub" data-v="routine" data-id="${esc(r.id)}">${icon('back')}Done</button><h1>Edit routine</h1>
   <label class="field"><span>Name</span><input id="rn" value="${esc(r.name)}" maxlength="40"></label>
   <label class="tg" style="margin-top:8px"><input type="checkbox" id="rot" ${r.rot?'checked':''}> Include in the "next up" rotation</label>
-  <h2>Exercises</h2><div class="tile">${r.ex.length?r.ex.map((ex,i)=>`<div class="er"><strong>${esc(ex.n)}</strong><span class="mute num">${ex.s.length} set${ex.s.length===1?'':'s'}</span><div class="ctl"><button data-act="rs" data-i="${i}" data-v="-1" aria-label="One set fewer">−</button><button data-act="rs" data-i="${i}" data-v="1" aria-label="One more set">+</button>${ex.k==='t'?'<span style="flex:1"></span>':`<select data-f="reps" data-i="${i}" aria-label="Rep range">${[[5,8],[6,10],[8,12],[10,15],[12,20],[ex.lo,ex.hi]].filter((x,j,a)=>a.findIndex(y=>y[0]===x[0]&&y[1]===x[1])===j).map(x=>`<option value="${x[0]}-${x[1]}" ${x[0]===ex.lo&&x[1]===ex.hi?'selected':''}>${x[0]}–${x[1]} reps</option>`).join('')}</select>`}<button data-act="rmv" data-i="${i}" data-v="-1" aria-label="Move up" ${i?'':'disabled'}>${icon('up')}</button><button data-act="rmv" data-i="${i}" data-v="1" aria-label="Move down" ${i<r.ex.length-1?'':'disabled'}>${icon('down')}</button><button data-act="rrm" data-i="${i}" aria-label="Remove">${icon('x')}</button></div></div>`).join(''):'<span class="mute">No exercises yet.</span>'}</div>
+  <h2>Exercises</h2><div class="tile">${r.ex.length?r.ex.map((ex,i)=>`<div class="er"><strong>${esc(ex.n)}</strong><span class="mute num">${ex.s.length} set${ex.s.length===1?'':'s'}</span><div class="ctl"><button data-act="rs" data-i="${i}" data-v="-1" aria-label="One set fewer">−</button><button data-act="rs" data-i="${i}" data-v="1" aria-label="One more set">+</button>${ex.k==='t'?'<span style="flex:1"></span>':`<select data-f="reps" data-i="${i}" aria-label="Rep range">${[[5,8],[6,10],[8,12],[10,15],[12,20],[ex.lo,ex.hi]].filter((x,j,a)=>a.findIndex(y=>y[0]===x[0]&&y[1]===x[1])===j).map(x=>`<option value="${x[0]}-${x[1]}" ${x[0]===ex.lo&&x[1]===ex.hi?'selected':''}>${x[0]}–${x[1]} reps</option>`).join('')}</select>`}${restSel(ex,i)}<button data-act="rmv" data-i="${i}" data-v="-1" aria-label="Move up" ${i?'':'disabled'}>${icon('up')}</button><button data-act="rmv" data-i="${i}" data-v="1" aria-label="Move down" ${i<r.ex.length-1?'':'disabled'}>${icon('down')}</button><button data-act="rrm" data-i="${i}" aria-label="Remove">${icon('x')}</button></div></div>`).join(''):'<span class="mute">No exercises yet.</span>'}</div>
   <div class="acts"><button class="p" data-act="pick" data-v="radd">Add exercise</button></div>
   <div class="acts" style="margin-top:32px"><button data-act="rdel">${armed==='rdel'?'Tap again to delete':'Delete routine'}</button></div>`;
 
@@ -345,7 +357,7 @@ const vLog=()=>{const a=S.active;
   const badge=(s,si)=>{if(e.rir==null||T)return'';const v=s.rir!=null?s.rir:s.trir,c=RC(v);
     return`<label class="rir"><span style="${s.rir!=null?'background:'+c+';border-color:'+c+';color:#111':'border-color:'+c+';color:'+c}">${v===6?'6+':v}</span><select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">Target (${s.trir})</option>${[0,1,2,3,4,5,6].map(x=>`<option value="${x}" ${s.rir===x?'selected':''}>${x===6?'6+':x}${x===0?' · to failure':''}</option>`).join('')}</select></label>`};
   return head+`<h1 class="exn">${esc(e.n)}</h1>
-  <p class="mute" style="margin:0">${nx<0?'All sets logged':'Set '+(nx+1)+' of '+e.sets.length}${e.mob?' · knee warm-up':''}${e.rest?' · rest '+e.rest+'s':''}</p>
+  <p class="mute" style="margin:0">${nx<0?'All sets logged':'Set '+(nx+1)+' of '+e.sets.length}${e.mob?' · knee warm-up':''}${e.rest?' · rest '+fm(e.rest):''}</p>
   <p class="note">${esc(e.note)}</p>${e.adj?'<p class="note"><strong>'+esc(e.adj)+'</strong></p>':''}
   <div class="tools"><button data-act="pick" data-v="swap">${icon('swap')}Swap</button><button data-act="mv" data-v="-1" ${ei?'':'disabled'}>${icon('back')}Earlier</button><button data-act="mv" data-v="1" ${ei<a.ex.length-1?'':'disabled'}>Later${icon('right')}</button><button data-act="rmex">${icon('x')}Remove</button></div>
   <div class="row2 hd"><span>Set</span><span>Target</span><span>${T?'':'Lb'}</span><span>${T?'Seconds':'Reps'}</span><span></span></div>`+
@@ -565,6 +577,7 @@ document.addEventListener('change',ev=>{const t=ev.target,R=sub&&rt(sub.id);
   if(t.id==='warm'){S.warm=t.checked;save();render()}
   else if(t.id==='rot'&&R){R.rot=t.checked;save()}
   else if(t.id==='pex'){S.pex=t.value;save();render()}
+  else if(t.dataset.f==='rest'&&R){R.ex[+t.dataset.i].rest=+t.value;save()}
   else if(t.dataset.f==='reps'&&R){const[lo,hi]=t.value.split('-').map(Number),ex=R.ex[+t.dataset.i];ex.lo=lo;ex.hi=hi;save()}
   else if(t.dataset.f==='rir'&&S.active){const e=S.active.ex[S.active.cur],s=e.sets[+t.dataset.s],x=t.value;s.rir=x===''?null:+x;if(s.done)adjust(e,+t.dataset.s);save();render()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x;$('#imsg').textContent='File loaded. Tap Restore to use it.'},()=>{$('#imsg').textContent='Could not read that file.'})}});
