@@ -315,10 +315,10 @@ const vLog=()=>{const a=S.active;
   if(a.cur==null||!a.ex[a.cur])a.cur=0;
   const all=a.ex.flatMap(e=>e.sets),dn=all.filter(s=>s.done).length,ei=a.cur,e=a.ex[ei];
   const head=`<div class="wst"><div class="wtop"><span><strong id="el" class="num">0:00</strong> <span class="mute">· ${dn}/${all.length} sets</span></span><button class="rt" data-act="rtog" aria-label="Rest timer, tap to adjust">${icon('timer')}<strong id="rt" class="num">0:00</strong></button></div><div class="rbar"><i id="rb"></i></div>${rc?'<div class="rctl"><div class="acts"><button data-act="rest" data-v="-10">−10s</button><button data-act="rest" data-v="10">+10s</button><button data-act="rest" data-v="0">Skip</button><button data-act="rtog">Close</button></div><p class="mute">Restart with a new timer</p><div class="pre">'+[30,45,60,90,120,150,180,240].map(x=>'<button class="num" data-act="rset" data-v="'+x+'">'+fm(x)+'</button>').join('')+'</div></div>':''}</div>
-  <div class="strip">${a.ex.map((x,k)=>{const d=x.sets.every(s=>s.done);return`<button class="${k===ei?'on':''}${d?' dn':''}" data-act="go" data-v="${k}" aria-label="${esc(x.n)}${d?', done':''}">${d?'<span class="n">'+icon('check')+'</span>':''}<span>${esc(short(x.n))}</span></button>`}).join('')}<button class="add" data-act="pick" data-v="add" aria-label="Add exercise"><span class="n">+</span><span>Add exercise</span></button></div>`;
+  <div class="strip">${stripOrder(a).map(k=>{const x=a.ex[k],d=x.sets.every(s=>s.done);return`<button class="${k===ei?'on':''}${d?' dn':''}" data-act="go" data-v="${k}" aria-label="${esc(x.n)}${d?', done':''}">${d?'<span class="n">'+icon('check')+'</span>':''}<span>${esc(short(x.n))}</span></button>`}).join('')}<button class="add" data-act="pick" data-v="add" aria-label="Add exercise"><span class="n">+</span><span>Add exercise</span></button></div>`;
   const foot=`<div class="acts" style="margin-top:32px"><button data-act="finish">Finish workout</button><button data-act="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button></div>`;
   if(!e)return head+'<p class="mute">No exercises yet. Tap "Add exercise" above.</p>'+foot;
-  const T=e.k==='t',nx=e.sets.findIndex(s=>!s.done);
+  const T=e.k==='t',nx=e.sets.findIndex(s=>!s.done),nxe=nextEx(a);
   const badge=(s,si)=>{if(e.rir==null||T)return'';const v=s.rir!=null?s.rir:s.trir,c=RC(v);
     return`<label class="rir"><span style="${s.rir!=null?'background:'+c+';border-color:'+c+';color:#111':'border-color:'+c+';color:'+c}">${v===6?'6+':v}</span><select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">Target (${s.trir})</option>${[0,1,2,3,4,5,6].map(x=>`<option value="${x}" ${s.rir===x?'selected':''}>${x===6?'6+':x}${x===0?' · to failure':''}</option>`).join('')}</select></label>`};
   return head+`<h1 class="exn">${esc(e.n)}</h1>
@@ -328,7 +328,7 @@ const vLog=()=>{const a=S.active;
   <div class="row2 hd"><span>Set</span><span>Target</span><span>${T?'':'Lb'}</span><span>${T?'Seconds':'Reps'}</span><span></span></div>`+
   e.sets.map((s,si)=>`<div class="row2${s.done?' done':''}"><span class="sn num">${si+1}</span><span class="tg2">${T?'timed':e.lo+'–'+e.hi+' reps'}<small class="num">${s.prev&&s.prev!=='—'?'last '+esc(s.prev):'no history'}</small></span>${T?'<span></span>':`<input readonly inputmode="none" class="num ${kp&&kp.s===si&&kp.f==='w'?'act':''}" aria-label="Weight, set ${si+1}" data-f="w" data-s="${si}" value="${kp&&kp.s===si&&kp.f==='w'&&!kp.fresh&&kp.buf!=null?kp.buf:(s.w??'')}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<span class="rf"><input readonly inputmode="none" class="num ${kp&&kp.s===si&&kp.f!=='w'?'act':''}" aria-label="${T?'Seconds':'Reps'}, set ${si+1}" data-f="${T?'t':'r'}" data-s="${si}" value="${(T?s.t:s.r)??''}">${badge(s,si)}</span><button class="chk" data-act="done" data-s="${si}" aria-label="${s.done?'Logged, tap to undo':'Log set '+(si+1)}">${icon('check')}</button></div>`).join('')+
   `<div class="acts" style="margin-top:24px"><button data-act="addset">Add set</button>${e.sets.length>1?'<button data-act="rmset">Remove last set</button>':''}</div>
-  <div class="acts" style="margin-top:24px">${ei<a.ex.length-1?`<button class="p" data-act="go" data-v="${ei+1}">Next: ${esc(short(a.ex[ei+1].n))}</button>`:''}</div>`+foot};
+  <div class="acts" style="margin-top:24px">${nxe>=0?`<button class="p" data-act="go" data-v="${nxe}">Next: ${esc(short(a.ex[nxe].n))}</button>`:''}</div>`+foot};
 
 const vDone=()=>{const s=S.sum,recs=s.ex.flatMap(e=>e.rec.map(r=>({...r,n:e.n})));
   return`<p class="mute sm" style="margin:0 0 4px">${fd(s.date)}</p><h1>Workout complete</h1><div class="tile"><h3>${esc(s.title)}</h3><div class="grid3" style="margin-top:16px"><div><div class="big num">${s.min}</div><span class="mute">minutes</span></div><div><div class="big num">${s.sets}</div><span class="mute">sets</span></div><div><div class="big num">${kfmt(s.vol)}</div><span class="mute">lb moved</span></div></div></div>
@@ -434,7 +434,17 @@ const renderKp=v=>{const el=$('#kp'),a=S.active;
   el.innerHTML=(rir?`<div class="kr"><span class="mute">Reps left</span>${[0,1,2,3,4,5,6].map(x=>`<button data-act="k" data-v="r${x}" aria-label="${x} reps in reserve" class="${s.rir===x?'on':''}" style="--c:${RC(x)}">${x===6?'6+':x}</button>`).join('')}</div>`:'')+
    `<div class="kg">${K(1,'1')}${K(2,'2')}${K(3,'3')}${K('bs',icon('bs'),'fn')}${K(4,'4')}${K(5,'5')}${K(6,'6')}${K('next',icon('next'),'fn')}${K(7,'7')}${K(8,'8')}${K(9,'9')}${K('hide',icon('down'),'fn')}${K('.','.')}${K(0,'0')}<button class="log" data-act="k" data-v="log">${icon('check')} Log set</button></div>`;
   el.hidden=false;document.body.dataset.kp=1};
-const logSet=(e,si)=>{const s=e.sets[si];if(s.done&&e.rest){restEnd=Date.now()+e.rest*1000;restTot=e.rest*1000;tick.buzzed=0}if(s.done)adjust(e,si)};
+const logSet=(e,si)=>{const s=e.sets[si];if(s.done&&e.rest){restEnd=Date.now()+e.rest*1000;restTot=e.rest*1000;tick.buzzed=0}if(s.done){adjust(e,si);autoAdv()}};
+// Next exercise with sets left, counting on from the current one and wrapping round. -1 if none.
+const nextEx=a=>{const n=a.ex.length;for(let i=1;i<n;i++){const k=(a.cur+i)%n;if(a.ex[k].sets.some(s=>!s.done))return k}return -1};
+// Strip display order: current first, then exercises with sets left, then finished ones. The logged order (a.ex) is untouched.
+const stripOrder=a=>{const n=a.ex.length,r=[],d=k=>a.ex[k].sets.every(s=>s.done);for(let i=1;i<n;i++)r.push((a.cur+i)%n);
+  return n?[a.cur,...r.filter(k=>!d(k)),...r.filter(d).sort((x,y)=>x-y)]:[]};
+// Once the last set of an exercise is logged, move to the next one after a short pause. Any tap cancels it. The rest timer keeps running.
+const ADV_MS=1500;let advT=0;
+const autoAdv=()=>{clearTimeout(advT);advT=0;const a=S.active,e=a&&a.ex[a.cur];if(!e||!e.sets.length||!e.sets.every(s=>s.done))return;const c=a.cur;
+  advT=setTimeout(()=>{advT=0;const a=S.active;if(!a||a.cur!==c||pick||kp||cur()!=='workout')return;const e=a.ex[c];if(!e||!e.sets.every(s=>s.done))return;
+    const j=nextEx(a);if(j<0)return;a.cur=j;save();render();window.scrollTo(0,0)},ADV_MS)};
 const key=v=>{const a=S.active;if(!a||!kp)return;const e=a.ex[a.cur],s=e.sets[kp.s];if(!s){kp=null;render();return}
   const f=kp.f;let b=kp.fresh?'':(kp.buf??String(s[f]??''));
   if(v==='hide')kp=null;
@@ -451,6 +461,7 @@ const render=()=>{const v=cur();document.body.dataset.v=v;charts=[];
   $('#nav').hidden=showDone;
   $('#nav').innerHTML=TABS.map(([k,l])=>k==='plus'?`<button class="plus" data-act="plus" aria-label="${S.active?'Resume workout':'Start next workout'}">${icon('plus')}</button>`:`<button class="${k===v||(k==='train'&&v==='workout')?'on':''}" data-act="nav" data-v="${k}">${icon(k)}<span>${l}</span>${k==='train'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
   $('#app').innerHTML=showDone?vDone():V[v]();renderKp(v);
+  const sp=document.querySelector('.strip');if(sp)sp.scrollLeft=0;
   document.querySelectorAll('svg[data-c]').forEach(s=>{const W=s.clientWidth,H=s.clientHeight;if(W)s.innerHTML=charts[+s.dataset.c](W,H)});tick()};
 
 const tick=()=>{const tm=$('#el');if(tm&&S.active){const sec=Math.floor((Date.now()-S.active.start)/1000),hh=Math.floor(sec/3600),mm=Math.floor(sec%3600/60);tm.textContent=(hh?hh+':'+pad(mm):mm)+':'+pad(sec%60)}
@@ -477,9 +488,10 @@ const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();
   try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();backed('Downloaded '+name+'.')}catch(e){const el=$('#bmsg');if(el)el.textContent='Could not save a file here. Use Copy as text.'}};
 
 document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input');
-  if(inp&&S.active){kp={s:+inp.dataset.s,f:inp.dataset.f,fresh:true};unlock();render();const t=document.querySelector('.row2 input.act');if(t)t.scrollIntoView({block:'center'});return}
+  if(inp&&S.active){clearTimeout(advT);kp={s:+inp.dataset.s,f:inp.dataset.f,fresh:true};unlock();render();const t=document.querySelector('.row2 input.act');if(t)t.scrollIntoView({block:'center'});return}
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,A=S.active,R=sub&&rt(sub.id);
   if(!['discard','reset','rdel'].includes(a))armed='';
+  if(!['rest','rtog','rset'].includes(a))clearTimeout(advT);
   if(!['k','rest','rtog','rset'].includes(a))kp=null;
   const E0=A&&A.ex[A.cur];
   if(a!=='sw')sw=null;
