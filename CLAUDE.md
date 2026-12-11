@@ -66,9 +66,7 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-- Watch reminder (cache liftlog-v23): note at the top of the logging screen when a workout starts, "Start your watch". Goes away on Done or the first logged set. Setting in More > Training > Watch reminder, on by default. Data step 3 adds `S.watch`.
-
-Last publish: Published 2026-12-10 as liftlog-v22: saved-data versioning (MIG steps), rest times by type with a Rest picker (isolation and bodyweight 1:30), auto-advance to the next exercise (1.5 s pause), exercise strip order, "Getting started" replaces "Unranked", three-pillar level triangle.
+Empty. Published 2026-12-11 as liftlog-v23: watch reminder. A "Start your watch" note at the top of the logging screen when a workout starts. Goes away on Done or the first logged set. Setting in More > Training > Watch reminder, on by default. Data step 3 adds `S.watch`.
 
 ## Later, not in the queue
 
