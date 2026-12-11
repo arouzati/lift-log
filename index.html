@@ -452,7 +452,7 @@ const vCharts=()=>{const names=[...new Set(S.hist.flatMap(h=>h.ex.filter(e=>e.s.
   <h2>Sets by muscle group</h2><div class="tile"><span class="mute sm">Last 4 weeks</span>${gl.length?gl.map(([g,v])=>`<div class="rec"><span>${esc(g)}</span><span><i style="width:${v/gm*100}%;background:var(--teal)"></i></span><span class="num">${v}</span></div>`).join(''):'<p class="mute">Nothing logged in the last 4 weeks.</p>'}</div>`};
 
 const vProgress=()=>ptab==='ch'?vCharts():vLevels();
-const vHist=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Workout history</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute num">${fd(h.date)} · ${h.min} min · ${hsets(h)} sets · ${Math.round(hvol(h)).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`).join(''):'<p class="mute">No workouts yet.</p>');
+const vHist=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Workout history</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute num">${fd(h.date)} · ${h.min?h.min+' min · ':''}${hsets(h)} sets · ${Math.round(hvol(h)).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`).join(''):'<p class="mute">No workouts yet.</p>');
 const mrow=(label,right,v,act='sub')=>`<li style="padding:0"><button class="rowb" data-act="${act}" data-v="${v}"><span>${label}</span><span class="mute">${right||''}${icon('right')}</span></button></li>`;
 const msec=(title,rows)=>`<h2>${title}</h2><div class="tile" style="padding:0 16px"><ul class="list">${rows}</ul></div>`;
 const mback=`<button class="back" data-act="sub">${icon('back')}More</button>`;
@@ -463,6 +463,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='watch')return mback+`<h1>Watch reminder</h1><div class="tile"><label class="tg"><input type="checkbox" id="watchr" ${S.watch!==false?'checked':''}> Remind me to start my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away.</p></div>`;
   if(v==='custom')return mback+`<h1>My exercises</h1><div class="tile">${S.custom.length?S.custom.map(c=>`<div class="ex"><div><strong>${esc(c.n)}</strong><br><span class="mute sm">${esc(c.g||'Other')} · ${META[c.c]}</span></div><button data-act="cdel" data-v="${esc(c.n)}" aria-label="Delete ${esc(c.n)}" style="padding:0;width:44px">${icon('x')}</button></div>`).join(''):'<span class="mute">You have not created any exercises. Use "Create your own exercise" when adding one to a routine or workout.</span>'}</div>`;
   if(v==='backup')return mback+`<h1>Back up</h1><div class="tile"><p class="mute" style="margin:0">Your history is stored on this phone only. Save a backup file to iCloud Drive or Files so you can restore it. ${S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No backup saved yet.'}</p><div class="acts"><button class="p" data-act="backup">Save backup file</button><button data-act="copy">Copy as text</button></div><p class="mute" id="bmsg" style="margin:8px 0 0"></p></div>`;
+  if(v==='csv')return vCsv();
   if(v==='restore')return mback+`<h1>Restore</h1><div class="tile"><p class="mute" style="margin:0">Restoring replaces the workouts, routines and levels on this phone with the ones in the backup.</p><label class="field"><span>Load a backup file</span><input type="file" id="impf" accept=".json,application/json" style="padding:8px"></label><label class="field"><span>Or paste one</span><textarea id="imp"></textarea></label><div class="acts"><button data-act="import">Restore from backup</button><span class="mute" id="imsg"></span></div></div>`;
   if(v==='reset')return mback+`<h1>Start over</h1><div class="tile"><p class="mute" style="margin:0">Clears every workout, routine, custom exercise and level on this phone. Back up first.</p><div class="acts"><button data-act="reset">${armed==='reset'?'Tap again to erase everything':'Erase everything'}</button></div></div>`;
   if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p></div>`;
@@ -470,7 +471,7 @@ const vMore=()=>{const v=sub&&sub.v;
   return`<h1>More</h1>`+
   msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminder',S.watch!==false?'On':'Off','watch'))+
   msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me')+mrow('Levels and rank','','progress','nav'))+
-  msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Start over','','reset'))+
+  msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Import from a spreadsheet','','csv')+mrow('Start over','','reset'))+
   msec('Zoor',mrow('About','','about'))};
 
 const V={dash:vDash,train:vTrain,workout:vLog,progress:vProgress,more:vMore};
@@ -533,6 +534,115 @@ const unlock=()=>{try{if(!ac){ac=new (window.AudioContext||window.webkitAudioCon
 const beep=()=>{try{if(!ac)return;[0,0.25,0.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+t+0.2);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2)})}catch(e){}};
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.active){wl=null;unlock()}});
 
+// Spreadsheet import: adds past workouts from a CSV (Hevy, Strong, or the Zoor template).
+// Adds to history only. Never replaces anything. Same date + same title is treated as already there.
+const csvRows=t=>{t=String(t).replace(/^﻿/,'');const first=t.split(/\r?\n/)[0]||'',cnt=c=>first.split(c).length;
+  const dl=cnt('\t')>cnt(',')&&cnt('\t')>cnt(';')?'\t':cnt(';')>cnt(',')?';':',';
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===dl){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;row.push(f);f='';if(row.some(x=>x.trim()))rows.push(row);row=[]}
+    else f+=c}
+  row.push(f);if(row.some(x=>x.trim()))rows.push(row);return rows};
+const MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+// Date and time from the formats the common apps write. Returns {d:'YYYY-MM-DD',ms} or null.
+const csvDate=s=>{s=String(s||'').trim();let y,m,d,m2;
+  if(m2=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/)){y=+m2[1];m=+m2[2];d=+m2[3]}
+  else if(m2=s.match(/^(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})/)){d=+m2[1];m=MON[m2[2].toLowerCase()];y=+m2[3]}
+  else if(m2=s.match(/^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})/)){m=MON[m2[1].toLowerCase()];d=+m2[2];y=+m2[3]}
+  else if(m2=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/)){m=+m2[1];d=+m2[2];y=+m2[3];if(y<100)y+=2000}
+  else return null;
+  if(!m||m>12||!d||d>31||y<1990||y>2100)return null;
+  const tm=s.slice(8).match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);let ms=new Date(y,m-1,d).getTime();
+  if(tm){let h=+tm[1];if(tm[4]){h=h%12+(/p/i.test(tm[4])?12:0)}ms+=((h*60+ +tm[2])*60+ +(tm[3]||0))*1000}
+  return{d:y+'-'+pad(m)+'-'+pad(d),ms}};
+// Minutes from "1h 5m", "45m", "3600" (seconds if the column says so) etc.
+const csvMin=(s,secs)=>{s=String(s||'').trim();if(!s)return 0;const h=s.match(/(\d+)\s*h/i),m=s.match(/(\d+)\s*m(?!s)/i),sc=s.match(/(\d+)\s*s/i);
+  if(h||m||sc)return Math.round((h?+h[1]*60:0)+(m?+m[1]:0)+(sc?+sc[1]/60:0));const n=parseFloat(s);return isNaN(n)?0:Math.round(secs?n/60:n)};
+const csvNum=s=>{s=String(s??'').trim().replace(',','.');if(!s)return null;const n=parseFloat(s);return isNaN(n)?null:n};
+// Name matching: case, punctuation and plurals don't matter, nor word order.
+const nkey=n=>String(n).toLowerCase().replace(/&/g,' and ').replace(/\b(pull|push|chin|sit)[\s-]?ups?\b/g,'$1 up').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(Boolean).map(w=>w.length>3&&/[^s]s$/.test(w)?w.slice(0,-1):w).sort().join(' ');
+const libNames=()=>GROUPS.flatMap(g=>LIB[g].split('|').map(rawN)).concat(S.custom.map(c=>c.n));
+// Last try: same name without the equipment in brackets, if only one library exercise fits.
+const bare=n=>nkey(String(n).replace(/\([^)]*\)/g,''));
+const matchEx=n=>{const L=libNames(),k=nkey(n),b=bare(n),c=L.filter(x=>bare(x)===b);return L.find(x=>x===n)||L.find(x=>nkey(x)===k)||(c.length===1?c[0]:null)};
+// Read a CSV into workouts. Column names decide the format.
+const csvParse=text=>{const rows=csvRows(text);if(rows.length<2)throw new Error('empty');
+  const H=rows[0].map(h=>h.toLowerCase().replace(/[^a-z0-9]+/g,'')),col=(...ns)=>{for(const n of ns){const i=H.indexOf(n);if(i>=0)return i}return-1};
+  const C={date:col('starttime','date','workoutdate'),end:col('endtime'),title:col('title','workoutname','workout','routine'),ex:col('exercisetitle','exercisename','exercise'),
+    kg:col('weightkg','weightkgs'),lb:col('weightlbs','weightlb'),w:col('weight'),reps:col('reps','rep'),sec:col('durationseconds','seconds','secs','time','durationsec'),
+    rpe:col('rpe'),rir:col('rir'),type:col('settype'),ord:col('setorder'),dur:col('duration','durationmin','minutes')};
+  if(C.date<0&&C.ex>=0&&col('routine','routinename','day','plan')>=0)return rtParse(rows,H,col);
+  if(C.date<0||C.ex<0||C.reps<0&&C.sec<0)throw new Error('cols');
+  const fmtName=C.type>=0&&H.includes('exercisetitle')?'Hevy':C.ord>=0&&H.includes('exercisename')?'Strong':'Zoor template';
+  const unitCol=C.kg>=0?'kg':C.lb>=0?'lb':null,wi=C.kg>=0?C.kg:C.lb>=0?C.lb:C.w;
+  const W=new Map();let warm=0,bad=0,other=0;
+  rows.slice(1).forEach(r=>{const g=i=>i>=0?(r[i]??'').trim():'',dt=csvDate(g(C.date)),name=g(C.ex);
+    if(!dt||!name){bad++;return}
+    const st=g(C.type).toLowerCase(),so=g(C.ord);
+    if(st==='warmup'||/^w$/i.test(so)){warm++;return}
+    if(so&&!/^(\d+|d|f)$/i.test(so)){other++;return}
+    const w=csvNum(g(wi)),reps=csvNum(g(C.reps)),sec=csvNum(g(C.sec));
+    let set;if(reps){set={w:w||null,r:Math.round(reps)};const rir=csvNum(g(C.rir)),rpe=csvNum(g(C.rpe));
+      const x=rir!=null?rir:rpe!=null&&rpe>=5?10-rpe:null;if(x!=null&&x>=0&&x<=5)set.rir=Math.round(x)}
+    else if(sec){set={t:Math.round(sec)}}else{other++;return}
+    const title=g(C.title)||'Imported workout',key=g(C.date)+'|'+title;
+    if(!W.has(key))W.set(key,{date:dt.d,ms:dt.ms,title,min:0,ex:[]});const wk=W.get(key);
+    if(!wk.min){const e=C.end>=0&&csvDate(g(C.end));if(e&&e.ms>dt.ms)wk.min=Math.round((e.ms-dt.ms)/60000);else if(C.dur>=0)wk.min=csvMin(g(C.dur),H[C.dur].includes('sec'))}
+    let e=wk.ex[wk.ex.length-1];if(!e||e.n!==name){e=wk.ex.find(x=>x.n===name);if(!e){e={n:name,s:[]};wk.ex.push(e)}}
+    e.s.push(set)});
+  const ws=[...W.values()].sort((a,b)=>a.ms-b.ms);if(!ws.length)throw new Error('none');
+  const names=[...new Set(ws.flatMap(w=>w.ex.map(e=>e.n)))],map={};names.forEach(n=>{map[n]=matchEx(n)});
+  return{mode:'hist',fmt:fmtName,ws,map,unit:unitCol||'lb',unitFixed:!!unitCol,warm,bad,other}};
+// Routines sheet: one row per exercise (with a sets column) or one row per set.
+// Columns: routine, exercise, sets, reps ("8-12" or "10"), weight, rir, rest (seconds), seconds (timed).
+const rtParse=(rows,H,col)=>{const C={rt:col('routine','routinename','day','plan'),ex:col('exercisetitle','exercisename','exercise'),sets:col('sets','set'),reps:col('reps','rep','repsrange','reprange'),
+    kg:col('weightkg'),lb:col('weightlbs','weightlb'),w:col('weight'),rir:col('rir'),rest:col('rest','restseconds','restsec'),sec:col('seconds','secs','time','durationseconds')};
+  const wi=C.kg>=0?C.kg:C.lb>=0?C.lb:C.w,R=new Map();let bad=0;
+  rows.slice(1).forEach(r=>{const g=i=>i>=0?(r[i]??'').trim():'',rn=g(C.rt),n=g(C.ex);if(!rn||!n){bad++;return}
+    if(!R.has(rn))R.set(rn,{name:rn,ex:[]});const rt0=R.get(rn);let e=rt0.ex.find(x=>x.n===n);
+    if(!e){e={n,s:[]};rt0.ex.push(e)}
+    const rp=g(C.reps).match(/(\d+)\s*(?:-|–|to)\s*(\d+)/),r1=csvNum(g(C.reps)),w=csvNum(g(wi)),t=csvNum(g(C.sec)),rir=csvNum(g(C.rir)),rest=csvNum(g(C.rest));
+    if(rp){e.lo=+rp[1];e.hi=+rp[2]}if(rir!=null&&rir>=0&&rir<=5)e.rir=Math.round(rir);if(rest)e.rest=Math.round(rest);
+    const one=t?{t:Math.round(t)}:{w:w||null,r:rp?+rp[1]:r1?Math.round(r1):null},n1=C.sets>=0?Math.max(1,Math.min(8,Math.round(csvNum(g(C.sets))||1))):1;
+    for(let i=0;i<n1;i++)e.s.push({...one})});
+  const rs=[...R.values()];if(!rs.length)throw new Error('none');
+  const names=[...new Set(rs.flatMap(r=>r.ex.map(e=>e.n)))],map={};names.forEach(n=>{map[n]=matchEx(n)});
+  return{mode:'rt',fmt:'Zoor routines sheet',rs,map,unit:C.kg>=0?'kg':'lb',unitFixed:C.kg>=0||C.lb>=0,bad}};
+// Unmatched names become custom exercises, typed from their sets.
+const addCustom=(map,setsOf)=>Object.keys(map).filter(n=>!map[n]&&!libEx(n)).forEach(n=>{const s=setsOf(n);
+  S.custom.push({n,c:s.some(x=>x.t!=null)?'~':s.every(x=>!x.w)?'*':'',g:'Other'})});
+const isDup=w=>S.hist.some(h=>h.date===w.date&&String(h.title).toLowerCase()===w.title.toLowerCase());
+let csvP=null;
+const libOpts=sel=>GROUPS.map(g=>`<optgroup label="${esc(g)}">`+LIB[g].split('|').map(rawN).map(n=>`<option${n===sel?' selected':''}>${esc(n)}</option>`).join('')+'</optgroup>').join('')+(S.custom.length?'<optgroup label="My exercises">'+S.custom.map(c=>`<option${c.n===sel?' selected':''}>${esc(c.n)}</option>`).join('')+'</optgroup>':'');
+const vCsv=()=>{let h=mback+`<h1>Import from a spreadsheet</h1><div class="tile"><p class="mute" style="margin:0">Adds past workouts or routines. Nothing on this phone is replaced. Workouts already here (same date and name) are skipped.</p><p class="mute" style="margin:8px 0 0"><strong>Past workouts:</strong> a CSV export from Hevy or Strong, or your own sheet with one row per set:</p><p class="num sm" style="margin:4px 0 0">date, workout, exercise, weight, reps, rir, seconds</p><p class="mute" style="margin:8px 0 0"><strong>Routines:</strong> a sheet with one row per exercise. Reps can be a range like 8-12:</p><p class="num sm" style="margin:4px 0 0">routine, exercise, sets, reps, weight, rir, rest</p><p class="mute sm" style="margin:8px 0 0">From Numbers, Excel or Google Sheets, export or download as CSV first.</p><label class="field"><span>Choose a CSV file</span><input type="file" id="csvf" accept=".csv,.tsv,.txt,text/csv,text/plain" style="padding:8px"></label><p class="mute" id="csvmsg" style="margin:8px 0 0"></p></div>`;
+  if(!csvP)return h;const P=csvP;if(P.mode==='rt')return h+rtPrev(P)+csvNames(P)+`<div class="acts"><button class="p" data-act="csvgo">Add ${P.rs.length} routine${P.rs.length===1?'':'s'}</button><button data-act="csvx">Cancel</button></div>`;
+  const ws=P.ws.filter(w=>!isDup(w)),sets=ws.reduce((t,w)=>t+hsets(w),0),miss=Object.keys(P.map).filter(n=>!P.map[n]),fix=Object.keys(P.map).filter(n=>P.map[n]&&P.map[n]!==n);
+  h+=`<h2>Preview</h2><div class="tile"><p style="margin:0"><strong>${ws.length} workout${ws.length===1?'':'s'}</strong>, ${sets} sets, ${ws.length?fd(ws[0].date)+' to '+fd(ws[ws.length-1].date):''}</p><p class="mute sm" style="margin:6px 0 0">Read as ${P.fmt}.`+
+    (P.ws.length-ws.length?` ${P.ws.length-ws.length} already in Zoor, skipped.`:'')+(P.warm?` ${P.warm} warm-up set${P.warm===1?'':'s'} left out.`:'')+(P.other+P.bad?` ${P.other+P.bad} row${P.other+P.bad===1?'':'s'} without sets left out.`:'')+`</p>`+
+    unitRow(P)+`</div>`;
+  h+=csvNames(P);
+  return h+`<div class="acts"><button class="p" data-act="csvgo"${ws.length?'':' disabled'}>Add ${ws.length} workout${ws.length===1?'':'s'}</button><button data-act="csvx">Cancel</button></div>`};
+const unitRow=P=>P.unitFixed?`<p class="mute sm" style="margin:6px 0 0">Weights are in ${P.unit}${P.unit==='kg'?' and will be changed to lb':''}.</p>`:`<label class="field"><span>Weights in this file are in</span><select id="cu"><option value="lb"${P.unit==='lb'?' selected':''}>lb</option><option value="kg"${P.unit==='kg'?' selected':''}>kg (change to lb)</option></select></label>`;
+const rtPrev=P=>`<h2>Preview</h2><div class="tile"><p style="margin:0"><strong>${P.rs.length} routine${P.rs.length===1?'':'s'}</strong>. Your current routines stay as they are.</p>`+(P.bad?`<p class="mute sm" style="margin:6px 0 0">${P.bad} rows without a routine or exercise left out.</p>`:'')+unitRow(P)+
+  P.rs.map(r=>`<h3 style="margin-top:14px">${esc(r.name)}${S.routines.some(x=>x.name===r.name)?' <span class="mute sm">(you have one with this name; both will be kept)</span>':''}</h3><ul class="list">`+r.ex.map(e=>`<li><span>${esc(P.map[e.n]||e.n)}</span><span class="num mute">${e.s.length} × ${e.s[0].t!=null?e.s[0].t+'s':e.lo?e.lo+'–'+e.hi:(e.s[0].r??'—')}${e.s[0].w?' · '+e.s[0].w+' '+P.unit:''}</span></li>`).join('')+'</ul>').join('')+'</div>';
+const csvNames=P=>{const miss=Object.keys(P.map).filter(n=>!P.map[n]),fix=Object.keys(P.map).filter(n=>P.map[n]&&P.map[n]!==n);if(!miss.length&&!fix.length)return'';
+  return`<h2>Exercise names</h2><div class="tile"><p class="mute sm" style="margin:0">${miss.length?'These names are not in the library. Pick a match, or keep the name as one of your own exercises.':'These were matched to library names.'}</p>`+
+    miss.concat(fix).map(n=>`<label class="field"><span>${esc(n)}</span><select data-cm="${esc(n)}"><option value=""${P.map[n]?'':' selected'}>Keep as my own exercise</option>${libOpts(P.map[n])}</select></label>`).join('')+`</div>`};
+const lbs=(w,k)=>w?Math.round(w*k*2)/2:w;
+const rtGo=()=>{const P=csvP,k=P.unit==='kg'?2.20462:1;addCustom(P.map,n=>P.rs.flatMap(r=>r.ex.filter(e=>e.n===n).flatMap(e=>e.s)));
+  P.rs.forEach((r,j)=>{const ex=[];r.ex.forEach(e=>{const n=P.map[e.n]||e.n,d=libEx(n);if(!d||ex.some(x=>x.n===n))return;
+      const x={...d,s:e.s.every(z=>z.t==null&&!z.w&&!z.r)?reshape(d,e.s.length).s:e.s.map(z=>z.t!=null?{t:z.t}:{w:lbs(z.w,k),r:z.r})};
+      if(e.lo&&e.hi>=e.lo){x.lo=e.lo;x.hi=e.hi}else{const r1=e.s[0].r;if(r1&&(r1<x.lo||r1>x.hi)){x.lo=r1;x.hi=r1}}
+      if(e.s[0].t!=null&&x.k!=='t'){x.k='t';x.rir=null}if(e.rir!=null&&x.rir!=null)x.rir=e.rir;if(e.rest)x.rest=e.rest;ex.push(x)});
+    S.routines.push({id:'r'+Date.now()+'-'+j,name:r.name,rot:true,ex})});
+  const n=P.rs.length;csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+n+' routine'+(n===1?'':'s')+'. Find them under Workout.'};
+const csvGo=()=>{if(csvP.mode==='rt')return rtGo();const P=csvP,k=P.unit==='kg'?2.20462:1,ws=P.ws.filter(w=>!isDup(w));
+  addCustom(P.map,n=>ws.flatMap(w=>w.ex.filter(e=>e.n===n).flatMap(e=>e.s)));
+  let i=0;ws.forEach(w=>{const ex=[];w.ex.forEach(e=>{const n=P.map[e.n]||e.n,s=e.s.map(x=>x.w?{...x,w:lbs(x.w,k)}:x),o=ex.find(y=>y.n===n);if(o)o.s.push(...s);else ex.push({n,s})});
+    S.hist.push({id:'i'+Date.now()+'-'+(i++),date:w.date,title:w.title,min:w.min||0,k:null,ex})});
+  S.hist.sort((x,y)=>String(x.date).localeCompare(String(y.date)));csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+ws.length+' workout'+(ws.length===1?'':'s')+' to your history.'};
 const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm});
 const backed=m=>{S.lastBackup=Date.now();S.sinceBackup=0;save();render();const el=$('#bmsg');if(el)el.textContent=m};
 const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();let file=null;try{file=new File([data],name,{type:'application/json'})}catch(e){}
@@ -592,6 +702,8 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='saver'){const s=S.sum,r=rt(s.key);if(r&&s.shape){r.ex=s.shape.map(x=>{const base=r.ex.find(e=>e.n===x.n)||libEx(x.n);return base?reshape(base,x.c):null}).filter(Boolean);s.changed=false;save();render()}}
   else if(a==='met'){met=v;render()}
   else if(a==='cdel'){S.custom=S.custom.filter(c=>c.n!==v);save();render()}
+  else if(a==='csvgo'&&csvP)csvGo();
+  else if(a==='csvx'){csvP=null;render()}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
   else if(a==='import'){try{let d=JSON.parse($('#imp').value);if(!d||!Array.isArray(d.hist))throw 0;d=migrate(d);
@@ -611,6 +723,9 @@ document.addEventListener('change',ev=>{const t=ev.target,R=sub&&rt(sub.id);
   else if(t.dataset.f==='rest'&&R){R.ex[+t.dataset.i].rest=+t.value;save()}
   else if(t.dataset.f==='reps'&&R){const[lo,hi]=t.value.split('-').map(Number),ex=R.ex[+t.dataset.i];ex.lo=lo;ex.hi=hi;save()}
   else if(t.dataset.f==='rir'&&S.active){const e=S.active.ex[S.active.cur],s=e.sets[+t.dataset.s],x=t.value;s.rir=x===''?null:+x;if(s.done)adjust(e,+t.dataset.s);save();render()}
+  else if(t.id==='csvf'&&t.files[0]){t.files[0].text().then(x=>{try{csvP=csvParse(x);render()}catch(e){csvP=null;render();$('#csvmsg').textContent=e.message==='cols'?'Could not find date, exercise and reps columns in that file.':'No workouts found in that file.'}},()=>{$('#csvmsg').textContent='Could not read that file.'})}
+  else if(t.id==='cu'&&csvP){csvP.unit=t.value;render()}
+  else if(t.dataset.cm!=null&&csvP){csvP.map[t.dataset.cm]=t.value||null;render()}
   else if(t.id==='impf'&&t.files[0]){t.files[0].text().then(x=>{$('#imp').value=x;$('#imsg').textContent='File loaded. Tap Restore to use it.'},()=>{$('#imsg').textContent='Could not read that file.'})}});
 window.addEventListener('hashchange',render);
 window.addEventListener('resize',()=>{if(!kp)render()});
