@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v23`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v24`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -60,13 +60,13 @@ Everything is in the repo root. No build step. No dependencies.
 - Workout complete: totals, records, offer to save changes back to the routine.
 - Progress: per-exercise chart (est. 1RM, top weight, volume), weekly volume, sets by muscle group.
 - Levels: benchmarks and ranks for cardio, strength, mobility. Plain-English level names.
-- More: categorised settings rows, history, backup and restore, reset.
+- More: categorised settings rows, history, backup and restore, spreadsheet import (workouts and routines), reset.
 - Library: 108 standard exercises in 7 groups, plus custom exercises.
 - Logic: RIR-aware double progression, set-to-set adjustment, least-recently-done rotation.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-11 as liftlog-v23: watch reminder. A "Start your watch" note at the top of the logging screen when a workout starts. Goes away on Done or the first logged set. Setting in More > Training > Watch reminder, on by default. Data step 3 adds `S.watch`.
+Empty. Published 2026-12-11 as liftlog-v24, no data change: (1) RIR-driven progression. Spare = (reps+RIR)-(top of range+target RIR); 0 to +2 goes up one step, +3 or more two steps, below 0 holds and adds a rep. Lighter sets follow the top set by the same %. Mid-workout, an easier set 2+ bumps the next different-weight set one step. "+ Set" / "− Set" labels. (2) Spreadsheet import in More > Data. CSV only. Reads Hevy and Strong exports, a Zoor workouts sheet (date, workout, exercise, weight, reps, rir, seconds) and a routines sheet (routine, exercise, sets, reps, weight, rir, rest). Preview first, adds only, skips same date + title, warm-ups left out, RPE to RIR = 10 − RPE, kg to lb.
 
 ## Later, not in the queue
 
