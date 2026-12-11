@@ -257,7 +257,8 @@ const adjust=(e,si)=>{const s=e.sets[si];
   const nx=e.sets.findIndex((x,j)=>j>si&&!x.done),rp=nx>=0&&e.sets[nx].pw!=null&&e.sets[nx].pw!==s.pw&&e.sets[nx].pr!=null?e.sets[nx].pw:null;
   let rmsg='';
   if(rp!=null){const gi=e.sets.map((x,j)=>j).filter(j=>j>si&&!e.sets[j].done&&e.sets[j].pw===rp),up=rp+(e.inc||5);
-    if(diff>=2){gi.forEach(j=>{const x=e.sets[j];x.w=x.tw=up;x.r=x.tr=e.lo});
+    // Only a set at 80%+ of that weight counts; true warm-ups don't bump the top sets.
+    if(diff>=2&&s.w>=0.8*rp){gi.forEach(j=>{const x=e.sets[j];x.w=x.tw=up;x.r=x.tr=e.lo});
       rmsg=(gi.length>1?'Sets '+(gi[0]+1)+'–'+(gi[gi.length-1]+1):'Set '+(gi[0]+1))+' moved up to '+up+' lb for '+e.lo+'.'}
     else gi.forEach(j=>{const x=e.sets[j];if(x.tw===up){x.w=x.pw;x.r=x.pr;delete x.tw;delete x.tr}})}
   if(!rest.length){e.adj=rmsg?'Set '+(si+1)+' was easier than planned ('+s.w+'×'+s.r+' with '+s.rir+' in reserve). '+rmsg:'';return}
