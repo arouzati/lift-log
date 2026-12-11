@@ -75,6 +75,7 @@ label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer
 .strip{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 16px;padding:0 16px 4px;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}
 .strip button{flex:none;width:92px;min-height:60px;padding:8px;border:0;border-bottom:3px solid transparent;border-radius:8px;background:var(--tile);color:var(--mute);font-size:12px;line-height:1.25;text-align:left;white-space:normal;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;overflow:hidden}
 .strip button.on{color:var(--ink);border-bottom-color:var(--ink)}.strip button.dn{opacity:.55}.strip .n{font-size:11px;height:16px;margin-bottom:auto}.strip .n .ic{width:16px;height:16px;stroke:var(--ok);stroke-width:2.5}.strip button.add{border:1px dashed var(--line);background:none}
+.wrem{display:flex;align-items:center;gap:12px;border:1px solid var(--line)}.wrem .ic{flex:none;width:28px;height:28px}.wrem>div{flex:1}.wrem button{flex:none}
 .exn{font-size:24px;margin-bottom:4px}.note{font-size:14px;margin:4px 0 0}
 .tools{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}.tools button{flex:none;border:0;background:var(--cell);border-radius:22px;font-size:14px;display:flex;align-items:center;gap:8px}.tools .ic{width:18px;height:18px}
 .row2{display:grid;grid-template-columns:32px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:16px}
@@ -148,7 +149,7 @@ const META={'!':'5–8 reps','.':'10–15 reps','*':'bodyweight','~':'timed','':
 
 const seedRoutines=extra=>{const rs=Object.entries(R0).map(([id,r])=>({id,name:r.name,rot:id!=='M',nowarm:id==='M',ex:r.ex.concat(((extra||{})[id]||[]).map(n=>findDef(n,[])).filter(Boolean)).map(e=>({...e}))}));restFix(rs);return rs};
 const findDef=(name,custom)=>{const c=(custom||[]).find(x=>x.n===name);if(c)return mkDef(c.c,c.n);for(const g of GROUPS)for(const raw of LIB[g].split('|'))if(rawN(raw)===name)return mkDef(rawC(raw),name);return null};
-const seed=()=>({ver:DATA_VER,hist:[],active:null,warm:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
+const seed=()=>({ver:DATA_VER,hist:[],active:null,warm:true,watch:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
 // Data versioning. S.ver says which shape the saved data is in.
 // To change the shape later: add one step to the end of MIG. Nothing else to bump.
 // Each step runs once, in order, and must be safe to run twice.
@@ -159,7 +160,9 @@ const MIG=[
   if(!Array.isArray(d.routines)){d.routines=seedRoutines(d.extra);delete d.extra}
   if(!Array.isArray(d.custom))d.custom=[]},
  // 1 -> 2: rest by exercise type. Routines still on the old blanket rest move once.
- d=>restFix(d.routines,d.custom)
+ d=>restFix(d.routines,d.custom),
+ // 2 -> 3: watch reminder at workout start. On unless already set.
+ d=>{if(typeof d.watch!=='boolean')d.watch=true}
 ];
 const DATA_VER=MIG.length;
 // Bring any saved or restored data up to DATA_VER. Works on a copy, so a failed
@@ -228,7 +231,7 @@ let restEnd=0,restTot=0,armed='',kp=null,rc=false,pick=null,sub=null,done=false,
 const mkEx=ex=>{const p=plan(ex),last=lastFor(ex.n)||[],n=p.sets.length;
   return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,inc:ex.inc,adj:'',rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,note:p.note,sets:p.sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,pw:s.w,pr:s.r,rir:null,trir:ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}};
 const start=id=>{const r=id?rt(id):null;const list=r?(S.warm&&!r.nowarm?KOT:[]).concat(r.ex):[];
-  S.active={key:r?r.id:null,title:r?r.name:'Workout',start:Date.now(),ex:list.map(mkEx),cur:0};
+  S.active={key:r?r.id:null,title:r?r.name:'Workout',start:Date.now(),ex:list.map(mkEx),cur:0,watch:S.watch!==false};
   S.sum=null;done=false;sub=null;pick=r?null:{mode:'add'};save();go('workout')};
 
 // Set-to-set adjustment: when a logged set (with RIR) was easier or harder than planned, re-target the
@@ -262,7 +265,7 @@ const finish=()=>{const a=S.active;
 const reshape=(base,c)=>({...base,s:Array.from({length:c},(_,i)=>({...base.s[Math.min(i,base.s.length-1)]}))});
 
 // Icons
-const IC={dash:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',train:'<path d="M7 12h10M7 7v10M17 7v10M4 9.5v5M20 9.5v5"/>',plus:'<path d="M12 5v14M5 12h14"/>',progress:'<path d="M4 17l5-5 4 3 7-8M15 7h5v5"/>',more:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.5"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3"/>',bs:'<path d="M9 6h10a1 1 0 011 1v10a1 1 0 01-1 1H9l-5-6z"/><path d="M12 10l4 4M16 10l-4 4"/>',down:'<path d="M6 9l6 6 6-6"/>',up:'<path d="M6 15l6-6 6 6"/>',next:'<path d="M5 12h14M13 6l6 6-6 6"/>',back:'<path d="M15 6l-6 6 6 6"/>',right:'<path d="M9 6l6 6-6 6"/>',swap:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',trophy:'<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M10 17h4"/>'};
+const IC={dash:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',train:'<path d="M7 12h10M7 7v10M17 7v10M4 9.5v5M20 9.5v5"/>',plus:'<path d="M12 5v14M5 12h14"/>',progress:'<path d="M4 17l5-5 4 3 7-8M15 7h5v5"/>',more:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.5"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',watch:'<rect x="7" y="6" width="10" height="12" rx="3"/><path d="M9 6l1-3h4l1 3M9 18l1 3h4l1-3M12 10v2.5l1.5 1"/>',timer:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.5M9.5 3h5M12 3v3"/>',bs:'<path d="M9 6h10a1 1 0 011 1v10a1 1 0 01-1 1H9l-5-6z"/><path d="M12 10l4 4M16 10l-4 4"/>',down:'<path d="M6 9l6 6 6-6"/>',up:'<path d="M6 15l6-6 6 6"/>',next:'<path d="M5 12h14M13 6l6 6-6 6"/>',back:'<path d="M15 6l-6 6 6 6"/>',right:'<path d="M9 6l6 6-6 6"/>',swap:'<path d="M4 8h14l-3-3M20 16H6l3 3"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',trophy:'<path d="M8 4h8v5a4 4 0 01-8 0zM8 6H5a3 3 0 003 4M16 6h3a3 3 0 01-3 4M12 13v4M8.5 20h7M10 17h4"/>'};
 const icon=k=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 
 // Charts: each registers a draw function that runs once the element has a real width
@@ -352,12 +355,14 @@ const vLog=()=>{const a=S.active;
   const all=a.ex.flatMap(e=>e.sets),dn=all.filter(s=>s.done).length,ei=a.cur,e=a.ex[ei];
   const head=`<div class="wst"><div class="wtop"><span><strong id="el" class="num">0:00</strong> <span class="mute">· ${dn}/${all.length} sets</span></span><button class="rt" data-act="rtog" aria-label="Rest timer, tap to adjust">${icon('timer')}<strong id="rt" class="num">0:00</strong></button></div><div class="rbar"><i id="rb"></i></div>${rc?'<div class="rctl"><div class="acts"><button data-act="rest" data-v="-10">−10s</button><button data-act="rest" data-v="10">+10s</button><button data-act="rest" data-v="0">Skip</button><button data-act="rtog">Close</button></div><p class="mute">Restart with a new timer</p><div class="pre">'+[30,45,60,90,120,150,180,240].map(x=>'<button class="num" data-act="rset" data-v="'+x+'">'+fm(x)+'</button>').join('')+'</div></div>':''}</div>
   <div class="strip">${stripOrder(a).map(k=>{const x=a.ex[k],d=x.sets.every(s=>s.done);return`<button class="${k===ei?'on':''}${d?' dn':''}" data-act="go" data-v="${k}" aria-label="${esc(x.n)}${d?', done':''}">${d?'<span class="n">'+icon('check')+'</span>':''}<span>${esc(short(x.n))}</span></button>`}).join('')}<button class="add" data-act="pick" data-v="add" aria-label="Add exercise"><span class="n">+</span><span>Add exercise</span></button></div>`;
+  // Watch reminder: shown at workout start until tapped away or the first set is logged
+  const wr=a.watch&&!dn?`<div class="tile wrem">${icon('watch')}<div><strong>Start your watch</strong><p class="mute sm" style="margin:2px 0 0">Begin a strength workout on your watch or tracker.</p></div><button data-act="wok">Done</button></div>`:'';
   const foot=`<div class="acts" style="margin-top:32px"><button data-act="finish">Finish workout</button><button data-act="discard">${armed==='discard'?'Tap again to discard':'Discard workout'}</button></div>`;
-  if(!e)return head+'<p class="mute">No exercises yet. Tap "Add exercise" above.</p>'+foot;
+  if(!e)return head+wr+'<p class="mute">No exercises yet. Tap "Add exercise" above.</p>'+foot;
   const T=e.k==='t',nx=e.sets.findIndex(s=>!s.done),nxe=nextEx(a);
   const badge=(s,si)=>{if(e.rir==null||T)return'';const v=s.rir!=null?s.rir:s.trir,c=RC(v);
     return`<label class="rir"><span style="${s.rir!=null?'background:'+c+';border-color:'+c+';color:#111':'border-color:'+c+';color:'+c}">${v===6?'6+':v}</span><select aria-label="Reps in reserve, set ${si+1}" data-f="rir" data-e="${ei}" data-s="${si}"><option value="">Target (${s.trir})</option>${[0,1,2,3,4,5,6].map(x=>`<option value="${x}" ${s.rir===x?'selected':''}>${x===6?'6+':x}${x===0?' · to failure':''}</option>`).join('')}</select></label>`};
-  return head+`<h1 class="exn">${esc(e.n)}</h1>
+  return head+wr+`<h1 class="exn">${esc(e.n)}</h1>
   <p class="mute" style="margin:0">${nx<0?'All sets logged':'Set '+(nx+1)+' of '+e.sets.length}${e.mob?' · knee warm-up':''}${e.rest?' · rest '+fm(e.rest):''}</p>
   <p class="note">${esc(e.note)}</p>${e.adj?'<p class="note"><strong>'+esc(e.adj)+'</strong></p>':''}
   <div class="tools"><button data-act="pick" data-v="swap">${icon('swap')}Swap</button><button data-act="mv" data-v="-1" ${ei?'':'disabled'}>${icon('back')}Earlier</button><button data-act="mv" data-v="1" ${ei<a.ex.length-1?'':'disabled'}>Later${icon('right')}</button><button data-act="rmex">${icon('x')}Remove</button></div>
@@ -455,6 +460,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='history')return vHist();
   if(v==='me')return mback+'<h1>About you</h1>'+meForm();
   if(v==='warm')return mback+`<h1>Knee warm-up</h1><div class="tile"><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label><p class="mute" style="margin:8px 0 0">About 8 minutes: backward walk, tibialis raises, Patrick steps and ATG split squats. You can also switch it off for a single workout from the routine preview.</p></div>`;
+  if(v==='watch')return mback+`<h1>Watch reminder</h1><div class="tile"><label class="tg"><input type="checkbox" id="watchr" ${S.watch!==false?'checked':''}> Remind me to start my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away.</p></div>`;
   if(v==='custom')return mback+`<h1>My exercises</h1><div class="tile">${S.custom.length?S.custom.map(c=>`<div class="ex"><div><strong>${esc(c.n)}</strong><br><span class="mute sm">${esc(c.g||'Other')} · ${META[c.c]}</span></div><button data-act="cdel" data-v="${esc(c.n)}" aria-label="Delete ${esc(c.n)}" style="padding:0;width:44px">${icon('x')}</button></div>`).join(''):'<span class="mute">You have not created any exercises. Use "Create your own exercise" when adding one to a routine or workout.</span>'}</div>`;
   if(v==='backup')return mback+`<h1>Back up</h1><div class="tile"><p class="mute" style="margin:0">Your history is stored on this phone only. Save a backup file to iCloud Drive or Files so you can restore it. ${S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No backup saved yet.'}</p><div class="acts"><button class="p" data-act="backup">Save backup file</button><button data-act="copy">Copy as text</button></div><p class="mute" id="bmsg" style="margin:8px 0 0"></p></div>`;
   if(v==='restore')return mback+`<h1>Restore</h1><div class="tile"><p class="mute" style="margin:0">Restoring replaces the workouts, routines and levels on this phone with the ones in the backup.</p><label class="field"><span>Load a backup file</span><input type="file" id="impf" accept=".json,application/json" style="padding:8px"></label><label class="field"><span>Or paste one</span><textarea id="imp"></textarea></label><div class="acts"><button data-act="import">Restore from backup</button><span class="mute" id="imsg"></span></div></div>`;
@@ -462,7 +468,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p></div>`;
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Never';
   return`<h1>More</h1>`+
-  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm'))+
+  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminder',S.watch!==false?'On':'Off','watch'))+
   msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me')+mrow('Levels and rank','','progress','nav'))+
   msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Start over','','reset'))+
   msec('Zoor',mrow('About','','about'))};
@@ -569,6 +575,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
       if(i<0){if(pick.mode==='swap'&&E0){A.ex[A.cur]=mkEx(d);i=A.cur}else{A.ex.push(mkEx(d));i=A.ex.length-1}}
       A.cur=i}
     pick=null;save();render();window.scrollTo(0,0)}
+  else if(a==='wok'&&A){A.watch=false;save();render()}
   else if(a==='go'){A.cur=+v;save();render();window.scrollTo(0,0)}
   else if(a==='mv'&&E0){const j=A.cur+ +v;if(A.ex[j]){[A.ex[A.cur],A.ex[j]]=[A.ex[j],A.ex[A.cur]];A.cur=j;save();render()}}
   else if(a==='rmex'&&E0){A.ex.splice(A.cur,1);A.cur=Math.max(0,Math.min(A.cur,A.ex.length-1));save();render()}
@@ -591,13 +598,14 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
     if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;
     save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workouts.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}
-  else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm;S=seed();S.warm=w;sub=null;save();render()}else{armed='reset';render()}}
+  else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm,wt=S.watch;S=seed();S.warm=w;S.watch=wt!==false;sub=null;save();render()}else{armed='reset';render()}}
 });
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='q'){const q=t.value.trim().toLowerCase();document.querySelectorAll('.lg').forEach(g=>{let any=false;g.querySelectorAll('li').forEach(li=>{const ok=li.dataset.n.includes(q);li.hidden=!ok;any=any||ok});g.hidden=!any});return}
   if(t.id==='rn'&&sub&&rt(sub.id)){rt(sub.id).name=t.value.trim()||'Routine';save()}});
 document.addEventListener('change',ev=>{const t=ev.target,R=sub&&rt(sub.id);
   if(t.id==='warm'){S.warm=t.checked;save();render()}
+  else if(t.id==='watchr'){S.watch=t.checked;save();render()}
   else if(t.id==='rot'&&R){R.rot=t.checked;save()}
   else if(t.id==='pex'){S.pex=t.value;save();render()}
   else if(t.dataset.f==='rest'&&R){R.ex[+t.dataset.i].rest=+t.value;save()}

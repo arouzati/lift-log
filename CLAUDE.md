@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v22`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v23`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,7 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-10 as liftlog-v22: saved-data versioning (MIG steps), rest times by type with a Rest picker (isolation and bodyweight 1:30), auto-advance to the next exercise (1.5 s pause), exercise strip order, "Getting started" replaces "Unranked", three-pillar level triangle.
+- Watch reminder (cache liftlog-v23): note at the top of the logging screen when a workout starts, "Start your watch". Goes away on Done or the first logged set. Setting in More > Training > Watch reminder, on by default. Data step 3 adds `S.watch`.
+
+Last publish: Published 2026-12-10 as liftlog-v22: saved-data versioning (MIG steps), rest times by type with a Rest picker (isolation and bodyweight 1:30), auto-advance to the next exercise (1.5 s pause), exercise strip order, "Getting started" replaces "Unranked", three-pillar level triangle.
 
 ## Later, not in the queue
 
