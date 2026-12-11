@@ -1,6 +1,6 @@
 // Offline support. The page itself comes from the network first, so a published update shows on the next open;
 // the cached copy is used when offline or the network is slow. Icons and the manifest come from the cache.
-const C='liftlog-v25',F=['./','index.html','manifest.json','icon-180.png','icon-192.png','icon-512.png'];
+const C='liftlog-v26',F=['./','index.html','manifest.json','icon-180.png','icon-192.png','icon-512.png'];
 // cache:'reload' skips the browser's HTTP cache, so a new version never stores the old page.
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))));self.skipWaiting()});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))));self.clients.claim()});

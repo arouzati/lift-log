@@ -77,7 +77,7 @@ label.tg{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer
 .strip button.on{color:var(--ink);border-bottom-color:var(--ink)}.strip button.dn{opacity:.55}.strip .n{font-size:11px;height:16px;margin-bottom:auto}.strip .n .ic{width:16px;height:16px;stroke:var(--ok);stroke-width:2.5}.strip button.add{border:1px dashed var(--line);background:none}
 .wrem{display:flex;align-items:center;gap:12px;border:1px solid var(--line)}.wrem .ic{flex:none;width:28px;height:28px}.wrem>div{flex:1}.wrem button{flex:none}
 .exn{font-size:24px;margin-bottom:4px}.note{font-size:14px;margin:4px 0 0}
-.tools{display:flex;gap:8px;overflow-x:auto;margin:12px -16px 0;padding:0 16px;scrollbar-width:none}.tools::-webkit-scrollbar{display:none}.tools button{flex:none;border:0;background:var(--cell);border-radius:22px;font-size:14px;display:flex;align-items:center;gap:8px}.tools .ic{width:18px;height:18px}
+.tools{display:flex;gap:6px;margin:12px 0 0}.tools button{flex:1 1 0;min-width:0;padding:0 6px;border:0;background:var(--cell);border-radius:22px;font-size:14px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap}.tools .ic{width:18px;height:18px}
 .row2{display:grid;grid-template-columns:32px minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) 44px;gap:8px;align-items:center;margin-top:16px}
 .row2.hd{font-size:13px;color:var(--mute);text-align:center}.row2.hd span:nth-child(-n+2){text-align:left}
 .row2 input{text-align:center;padding:0}.sn{width:32px;height:32px;border-radius:50%;background:var(--cell);display:flex;align-items:center;justify-content:center;font-size:14px}
@@ -181,7 +181,9 @@ else if(!(S.ver>=DATA_VER)){
     try{localStorage.setItem(KEY+'.before-upgrade',saved)}catch(e){}
     S=m;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
   }catch(e){console.error('Data upgrade failed; using data as saved',e)}}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+// If the phone's storage is full, a save fails. Say so on screen instead of losing it quietly.
+let saveErr=false;
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveErr=false}catch(e){saveErr=true}};
 const libEx=n=>findDef(n,S.custom);
 const groupOf=n=>{const c=S.custom.find(x=>x.n===n);if(c)return c.g||'Other';for(const g of GROUPS)if(LIB[g].split('|').some(r=>rawN(r)===n))return g;return'Other'};
 const rt=id=>S.routines.find(r=>r.id===id);
@@ -314,7 +316,7 @@ const weekHist=()=>{const m=dk(monday(new Date()));return S.hist.filter(h=>h.dat
 const backupDue=()=>(S.sinceBackup||0)>=3;
 const resumeTile=()=>S.active?`<div class="tile"><div class="hrow"><div><h3>${esc(S.active.title)}</h3><span class="mute">In progress</span></div><button class="p" data-act="nav" data-v="workout">Resume</button></div></div>`:'';
 const badges=ex=>ex.rir==null||ex.k==='t'?'':ex.s.map((_,i)=>{const v=ex.fail&&i===ex.s.length-1?0:ex.rir;return`<span class="bd" style="background:${RC(v)}">${v}</span>`}).join('');
-const exLine=ex=>ex.k==='t'?ex.s.length+' × '+ex.s[0].t+'s':ex.s.length+' sets · '+ex.lo+'–'+ex.hi+' reps';
+const exLine=ex=>ex.k==='t'?ex.s.length+' × '+ex.s[0].t+'s':ex.s.length+(ex.s.length===1?' set · ':' sets · ')+ex.lo+'–'+ex.hi+' reps';
 const rCard=(r,label)=>{const gs=[...new Set(r.ex.map(e=>groupOf(e.n)))];
   return`<button class="tile" data-act="sub" data-v="routine" data-id="${esc(r.id)}"><div class="hrow"><div>${label?`<span class="mute sm">${label}</span>`:''}<h3>${esc(r.name)}</h3></div>${icon('right')}</div><p class="mute clamp" style="margin:4px 0 0">${r.ex.length?r.ex.map(e=>esc(short(e.n))).join(', '):'No exercises yet'}</p><div class="chips">${gs.map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div></button>`};
 
@@ -347,7 +349,7 @@ const vTrain=()=>{if(sub&&sub.v==='routine'&&rt(sub.id))return vRoutine(rt(sub.i
 
 const vRoutine=r=>{const warm=S.warm&&!r.nowarm,gs={};r.ex.forEach(e=>{const g=groupOf(e.n);gs[g]=gs[g]||{n:0,s:0};gs[g].n++;gs[g].s+=e.s.length});
   return`<button class="back" data-act="sub">${icon('back')}Workout</button><div class="hrow"><h1 style="margin:0">${esc(r.name)}</h1><button data-act="sub" data-v="edit" data-id="${esc(r.id)}">Edit</button></div>
-  <div class="chips" style="margin:12px 0 0">${Object.keys(gs).map(g=>`<span class="chip">${esc(g)} · ${gs[g].s} sets</span>`).join('')}</div>
+  <div class="chips" style="margin:12px 0 0">${Object.keys(gs).map(g=>`<span class="chip">${esc(g)} · ${gs[g].s} set${gs[g].s===1?'':'s'}</span>`).join('')}</div>
   <h2>${r.ex.length} exercise${r.ex.length===1?'':'s'}</h2><p class="mute" style="margin:-8px 0 12px">Estimated workout time is ${estMin(r.ex,warm)} min</p>
   ${r.nowarm?'':`<label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up first (about 8 min)</label>`}
   <div class="tile">${r.ex.length?r.ex.map(ex=>{const p=plan(ex),top=ex.k==='w'?Math.max(0,...p.sets.map(s=>s.w||0)):0;return`<div class="ex"><div><strong>${esc(ex.n)}</strong><br><span class="mute">${exLine(ex)}${top?' · '+top+' lb':''}${p.bump?' · weight up':''}</span></div><div style="white-space:nowrap">${badges(ex)}</div></div>`}).join(''):'<span class="mute">No exercises yet. Tap Edit to add some.</span>'}</div>
@@ -534,7 +536,7 @@ const render=()=>{const v=cur();document.body.dataset.v=v;charts=[];
   const showDone=done&&S.sum&&v!=='workout';
   $('#nav').hidden=showDone;
   $('#nav').innerHTML=TABS.map(([k,l])=>k==='plus'?`<button class="plus" data-act="plus" aria-label="${S.active?'Resume workout':'Start next workout'}">${icon('plus')}</button>`:`<button class="${k===v||(k==='train'&&v==='workout')?'on':''}" data-act="nav" data-v="${k}">${icon(k)}<span>${l}</span>${k==='train'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
-  $('#app').innerHTML=showDone?vDone():V[v]();renderKp(v);
+  $('#app').innerHTML=(saveErr?'<div class="tile" role="alert" style="border-color:var(--coral)"><h3>Zoor could not save</h3><p class="mute" style="margin:4px 0 0">Phone storage looks full, so recent changes may not be kept. Save a backup from More, then free up space on the phone.</p></div>':'')+(showDone?vDone():V[v]());renderKp(v);
   const av=$('#appver');if(av&&window.caches)caches.keys().then(k=>{const x=k.filter(n=>/^liftlog-v\d+$/.test(n)).sort().pop();if(x)av.textContent='Version '+x.slice(9)});
   const sp=document.querySelector('.strip');if(sp)sp.scrollLeft=0;
   document.querySelectorAll('svg[data-c]').forEach(s=>{const W=s.clientWidth,H=s.clientHeight;if(W)s.innerHTML=charts[+s.dataset.c](W,H)});tick()};
@@ -607,7 +609,8 @@ const csvParse=text=>{const rows=csvRows(text);if(rows.length<2)throw new Error(
     if(so&&!/^(\d+|d|f)$/i.test(so)){other++;return}
     const w=csvNum(g(wi)),reps=csvNum(g(C.reps)),sec=csvNum(g(C.sec));
     let set;if(reps){set={w:w||null,r:Math.round(reps)};const rir=csvNum(g(C.rir)),rpe=csvNum(g(C.rpe));
-      const x=rir!=null?rir:rpe!=null&&rpe>=5?10-rpe:null;if(x!=null&&x>=0&&x<=5)set.rir=Math.round(x)}
+      // RPE rounds down to whole RIR (7.5 -> 2), the cautious side for progression.
+      const x=rir!=null?Math.round(rir):rpe!=null&&rpe>=5?Math.floor(10-rpe):null;if(x!=null&&x>=0&&x<=5)set.rir=x}
     else if(sec){set={t:Math.round(sec)}}else{other++;return}
     const title=g(C.title)||'Imported workout',key=g(C.date)+'|'+title;
     if(!W.has(key))W.set(key,{date:dt.d,ms:dt.ms,title,min:0,ex:[]});const wk=W.get(key);
@@ -647,25 +650,26 @@ const vCsv=()=>{let h=mback+`<h1>Import from a spreadsheet</h1><div class="tile"
   h+=csvNames(P);
   return h+`<div class="acts"><button class="p" data-act="csvgo"${ws.length?'':' disabled'}>Add ${ws.length} workout${ws.length===1?'':'s'}</button><button data-act="csvx">Cancel</button></div>`};
 const unitRow=P=>P.unitFixed?`<p class="mute sm" style="margin:6px 0 0">Weights are in ${P.unit}${P.unit==='kg'?' and will be changed to lb':''}.</p>`:`<label class="field"><span>Weights in this file are in</span><select id="cu"><option value="lb"${P.unit==='lb'?' selected':''}>lb</option><option value="kg"${P.unit==='kg'?' selected':''}>kg (change to lb)</option></select></label>`;
-const rtPrev=P=>`<h2>Preview</h2><div class="tile"><p style="margin:0"><strong>${P.rs.length} routine${P.rs.length===1?'':'s'}</strong>. Your current routines stay as they are.</p>`+(P.bad?`<p class="mute sm" style="margin:6px 0 0">${P.bad} rows without a routine or exercise left out.</p>`:'')+unitRow(P)+
+const rtPrev=P=>`<h2>Preview</h2><div class="tile"><p style="margin:0"><strong>${P.rs.length} routine${P.rs.length===1?'':'s'}</strong>. Your current routines and your "next up" rotation stay as they are.</p>`+(P.bad?`<p class="mute sm" style="margin:6px 0 0">${P.bad} rows without a routine or exercise left out.</p>`:'')+unitRow(P)+
   P.rs.map(r=>`<h3 style="margin-top:14px">${esc(r.name)}${S.routines.some(x=>x.name===r.name)?' <span class="mute sm">(you have one with this name; both will be kept)</span>':''}</h3><ul class="list">`+r.ex.map(e=>`<li><span>${esc(P.map[e.n]||e.n)}</span><span class="num mute">${e.s.length} × ${e.s[0].t!=null?e.s[0].t+'s':e.lo?e.lo+'–'+e.hi:(e.s[0].r??'—')}${e.s[0].w?' · '+e.s[0].w+' '+P.unit:''}</span></li>`).join('')+'</ul>').join('')+'</div>';
 const csvNames=P=>{const miss=Object.keys(P.map).filter(n=>!P.map[n]),fix=Object.keys(P.map).filter(n=>P.map[n]&&P.map[n]!==n);if(!miss.length&&!fix.length)return'';
   return`<h2>Exercise names</h2><div class="tile"><p class="mute sm" style="margin:0">${miss.length?'These names are not in the library. Pick a match, or keep the name as one of your own exercises.':'These were matched to library names.'}</p>`+
     miss.concat(fix).map(n=>`<label class="field"><span>${esc(n)}</span><select data-cm="${esc(n)}"><option value=""${P.map[n]?'':' selected'}>Keep as my own exercise</option>${libOpts(P.map[n])}</select></label>`).join('')+`</div>`};
-const lbs=(w,k)=>w?Math.round(w*k*2)/2:w;
+// lb stays as written (to 0.5). kg becomes lb rounded to 2.5, so 100 kg is 220 lb, not 220.5.
+const lbs=(w,k)=>!w?w:k===1?Math.round(w*2)/2:Math.round(w*k/2.5)*2.5;
 const rtGo=()=>{const P=csvP,k=P.unit==='kg'?2.20462:1;addCustom(P.map,n=>P.rs.flatMap(r=>r.ex.filter(e=>e.n===n).flatMap(e=>e.s)));
   P.rs.forEach((r,j)=>{const ex=[];r.ex.forEach(e=>{const n=P.map[e.n]||e.n,d=libEx(n);if(!d||ex.some(x=>x.n===n))return;
       const x={...d,s:e.s.every(z=>z.t==null&&!z.w&&!z.r)?reshape(d,e.s.length).s:e.s.map(z=>z.t!=null?{t:z.t}:{w:lbs(z.w,k),r:z.r})};
       if(e.lo&&e.hi>=e.lo){x.lo=e.lo;x.hi=e.hi}else{const r1=e.s[0].r;if(r1&&(r1<x.lo||r1>x.hi)){x.lo=r1;x.hi=r1}}
       if(e.s[0].t!=null&&x.k!=='t'){x.k='t';x.rir=null}if(e.rir!=null&&x.rir!=null)x.rir=e.rir;if(e.rest)x.rest=e.rest;ex.push(x)});
-    S.routines.push({id:'r'+Date.now()+'-'+j,name:r.name,rot:true,ex})});
-  const n=P.rs.length;csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+n+' routine'+(n===1?'':'s')+'. Find them under Workout.'};
+    S.routines.push({id:'r'+Date.now()+'-'+j,name:r.name,rot:false,ex})});
+  const n=P.rs.length;csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+n+' routine'+(n===1?'':'s')+'. Find '+(n===1?'it':'them')+' under Workout. To put '+(n===1?'it':'one')+' in your "next up" rotation, open Edit routine.'};
 const csvGo=()=>{if(csvP.mode==='rt')return rtGo();const P=csvP,k=P.unit==='kg'?2.20462:1,ws=P.ws.filter(w=>!isDup(w));
   addCustom(P.map,n=>ws.flatMap(w=>w.ex.filter(e=>e.n===n).flatMap(e=>e.s)));
   let i=0;ws.forEach(w=>{const ex=[];w.ex.forEach(e=>{const n=P.map[e.n]||e.n,s=e.s.map(x=>x.w?{...x,w:lbs(x.w,k)}:x),o=ex.find(y=>y.n===n);if(o)o.s.push(...s);else ex.push({n,s})});
     S.hist.push({id:'i'+Date.now()+'-'+(i++),date:w.date,title:w.title,min:w.min||0,k:null,ex})});
   S.hist.sort((x,y)=>String(x.date).localeCompare(String(y.date)));csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+ws.length+' workout'+(ws.length===1?'':'s')+' to your history.'};
-const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm});
+const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm,warm:S.warm,watch:S.watch});
 const backed=m=>{S.lastBackup=Date.now();S.sinceBackup=0;save();render();const el=$('#bmsg');if(el)el.textContent=m};
 const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();let file=null;try{file=new File([data],name,{type:'application/json'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Zoor backup'}).then(()=>backed('Saved.'),()=>{});return}
@@ -730,8 +734,8 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
   else if(a==='import'){try{let d=JSON.parse($('#imp').value);if(!d||!Array.isArray(d.hist))throw 0;d=migrate(d);
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
-    if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;
-    save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workouts.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}
+    if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;if(typeof d.warm==='boolean')S.warm=d.warm;if(typeof d.watch==='boolean')S.watch=d.watch;
+    save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workout'+(n===1?'':'s')+'.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}
   else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm,wt=S.watch;S=seed();S.warm=w;S.watch=wt!==false;sub=null;save();render()}else{armed='reset';render()}}
 });
 // Any touch on the screen cancels a pending auto-advance, except the rest timer controls.
