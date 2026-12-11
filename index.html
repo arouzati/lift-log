@@ -205,7 +205,8 @@ const estMin=(list,warm)=>Math.round(list.reduce((t,e)=>t+e.s.length*(45+(e.rest
 
 // RIR-aware double progression.
 // Capacity of a set = reps done + reps in reserve (if RIR wasn't logged, assume you hit the target RIR).
-// Add weight once every top set shows capacity for the top of the range at the target RIR.
+// Add weight once every top set shows capacity for the top of the range at the target RIR (two steps if 3+ to spare).
+// Lighter sets (warm-ups, ramps) follow the top set by the same share.
 const plan=ex=>{
   const last=lastFor(ex.n),n=ex.s.length;
   const tgt=i=>ex.rir==null?null:(ex.fail&&i===n-1?0:ex.rir);
@@ -217,11 +218,18 @@ const plan=ex=>{
   const logged=last.some(s=>s.rir!=null);
   if(ex.k==='bw'){const all=last.every((s,i)=>cap(s,i)>=ex.hi+(tgt(i)??0));return{note:(all?'Top of range with reps to spare. Add load or slow the tempo.':'Beat last time: '+last.map(s=>s.r).join(' / ')+' reps.')+tail,sets:ex.s.map((_,i)=>({w:pick(i).w??null,r:pick(i).r}))}}
   const top=Math.max(...last.map(s=>s.w||0)),ti=last.map((s,i)=>i).filter(i=>last[i].w===top);
-  const bump=top>0&&ti.every(i=>cap(last[i],i)>=ex.hi+(tgt(i)??0));
+  // Spare = (reps + RIR) minus (top of range + target RIR). 0 to +2: up one step. +3 or more: up two.
+  const spare=i=>cap(last[i],i)-(ex.hi+(tgt(i)??0));
+  const bump=top>0&&ti.every(i=>spare(i)>=0);
+  const steps=bump&&ti.every(i=>spare(i)>=3)?2:1;
   const grind=top>0&&ti.some(i=>cap(last[i],i)<ex.lo);
-  const drop=Math.round(top*0.95/5)*5;
-  const sets=ex.s.map((_,i)=>{const p=pick(i);if(p.w!==top)return{w:p.w,r:p.r};return bump?{w:top+ex.inc,r:ex.lo}:grind?{w:drop,r:ex.lo}:{w:p.w,r:Math.min(ex.hi,(p.r||ex.lo)+(cap(p,i)-(p.r||0)>(tgt(i)??0)?1:0))}});
-  const note=bump?(logged?'You had reps to spare at '+top+' lb (based on the RIR you logged)':'You hit the top of the range at '+top+' lb')+'. Go up to '+(top+ex.inc)+' lb for '+ex.lo+'.':grind?'Top sets fell short of '+ex.lo+' even at failure. Drop to '+drop+' lb and build back.':top>0?'Stay at '+top+' lb. Add a rep where you can until top sets reach '+ex.hi+'.':'Pick a weight you could do for '+ex.hi+'.';
+  const drop=Math.round(top*0.95/5)*5,nt=bump?top+steps*ex.inc:grind?drop:top;
+  // Lighter sets keep the same share of the top set.
+  const lite=w=>{if(nt===top||!w)return w;const v=Math.round(w*nt/top/5)*5;return bump?Math.min(nt-5,Math.max(w,v)):Math.min(w,v)};
+  const sets=ex.s.map((_,i)=>{const p=pick(i);if(p.w!==top)return{w:lite(p.w),r:p.r};return bump?{w:nt,r:ex.lo}:grind?{w:drop,r:ex.lo}:{w:p.w,r:Math.min(ex.hi,(p.r||ex.lo)+1)}});
+  const moved=nt!==top&&last.some(s=>s.w&&s.w!==top)?' Lighter sets move with it.':'';
+  const why=logged?(steps>1?'You had 3+ reps to spare at '+top+' lb':'You had reps to spare at '+top+' lb')+' (based on the RIR you logged)':'You hit the top of the range at '+top+' lb';
+  const note=(bump?why+'. Go up to '+nt+' lb for '+ex.lo+'.':grind?'Top sets fell short of '+ex.lo+' even at failure. Drop to '+drop+' lb and build back.':top>0?'Stay at '+top+' lb. Aim for one more rep until top sets reach '+ex.hi+'.':'Pick a weight you could do for '+ex.hi+'.')+moved+(top>0&&!logged&&ex.rir!=null?' No RIR logged last time, so this assumes you hit the target.':'');
   return{bump,top,note:note+tail,sets}};
 
 const next=()=>{const rot=S.routines.filter(r=>r.rot&&r.ex.length);if(!rot.length)return S.routines.find(r=>r.ex.length)||null;
@@ -240,7 +248,13 @@ const adjust=(e,si)=>{const s=e.sets[si];
   if(e.k!=='w'||e.rir==null||!s.done||s.rir==null||!s.w||!s.r||s.pr==null||s.pw==null)return;
   const diff=(s.r+s.rir)-(s.pr+s.trir)-Math.round((s.w-s.pw)/s.w*30);
   const rest=e.sets.map((x,j)=>j).filter(j=>j>si&&!e.sets[j].done&&e.sets[j].pw===s.pw&&e.sets[j].pr!=null);
-  if(!rest.length)return;
+  // The next set at a different weight (a ramp): 2+ reps easier than planned moves it up one step.
+  const nx=e.sets.findIndex((x,j)=>j>si&&!x.done),ramp=nx>=0&&e.sets[nx].pw!=null&&e.sets[nx].pw!==s.pw&&e.sets[nx].pr!=null?e.sets[nx]:null;
+  let rmsg='';
+  if(ramp){const up=ramp.pw+(e.inc||5);
+    if(diff>=2){ramp.w=up;ramp.r=e.lo;rmsg='Set '+(nx+1)+' moved up to '+up+' lb for '+e.lo+'.'}
+    else if(ramp.w===up){ramp.w=ramp.pw;ramp.r=ramp.pr}}
+  if(!rest.length){e.adj=rmsg?'Set '+(si+1)+' was easier than planned ('+s.w+'×'+s.r+' with '+s.rir+' in reserve). '+rmsg:'';return}
   const cl=v=>Math.max(e.lo,Math.min(e.hi,v));let w=s.pw,how='';
   const want=e.sets[rest[0]].pr+diff;
   if(want>e.hi&&diff>0){const w2=s.pw+(e.inc||5);const c2=Math.round(30*(s.pw*(1+(want+e.sets[rest[0]].trir)/30)/w2-1))-e.sets[rest[0]].trir;if(c2>=e.lo){w=w2;how='up to '+w2+' lb'}}
@@ -368,7 +382,7 @@ const vLog=()=>{const a=S.active;
   <div class="tools"><button data-act="pick" data-v="swap">${icon('swap')}Swap</button><button data-act="mv" data-v="-1" ${ei?'':'disabled'}>${icon('back')}Earlier</button><button data-act="mv" data-v="1" ${ei<a.ex.length-1?'':'disabled'}>Later${icon('right')}</button><button data-act="rmex">${icon('x')}Remove</button></div>
   <div class="row2 hd"><span>Set</span><span>Target</span><span>${T?'':'Lb'}</span><span>${T?'Seconds':'Reps'}</span><span></span></div>`+
   e.sets.map((s,si)=>`<div class="row2${s.done?' done':''}"><span class="sn num">${si+1}</span><span class="tg2">${T?'timed':e.lo+'–'+e.hi+' reps'}<small class="num">${s.prev&&s.prev!=='—'?'last '+esc(s.prev):'no history'}</small></span>${T?'<span></span>':`<input readonly inputmode="none" class="num ${kp&&kp.s===si&&kp.f==='w'?'act':''}" aria-label="Weight, set ${si+1}" data-f="w" data-s="${si}" value="${kp&&kp.s===si&&kp.f==='w'&&!kp.fresh&&kp.buf!=null?kp.buf:(s.w??'')}" placeholder="${e.k==='bw'?'BW':'lb'}">`}<span class="rf"><input readonly inputmode="none" class="num ${kp&&kp.s===si&&kp.f!=='w'?'act':''}" aria-label="${T?'Seconds':'Reps'}, set ${si+1}" data-f="${T?'t':'r'}" data-s="${si}" value="${(T?s.t:s.r)??''}">${badge(s,si)}</span><button class="chk" data-act="done" data-s="${si}" aria-label="${s.done?'Logged, tap to undo':'Log set '+(si+1)}">${icon('check')}</button></div>`).join('')+
-  `<div class="acts" style="margin-top:24px"><button data-act="addset">Add set</button>${e.sets.length>1?'<button data-act="rmset">Remove last set</button>':''}</div>
+  `<div class="acts" style="margin-top:24px"><button data-act="addset" aria-label="Add set">+ Set</button>${e.sets.length>1?'<button data-act="rmset" aria-label="Remove last set">− Set</button>':''}</div>
   <div class="acts" style="margin-top:24px">${nxe>=0?`<button class="p" data-act="go" data-v="${nxe}">Next: ${esc(short(a.ex[nxe].n))}</button>`:''}</div>`+foot};
 
 const vDone=()=>{const s=S.sum,recs=s.ex.flatMap(e=>e.rec.map(r=>({...r,n:e.n})));
