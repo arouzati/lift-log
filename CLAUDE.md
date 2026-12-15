@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v26`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v27`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,9 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-- Built 2026-12-15, not published, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training. Publish as liftlog-v27.
+Empty. Published 2026-12-15 as liftlog-v27, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training.
 
-Last published: Published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).
+Before that: published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).
 
 Before that: published 2026-12-11 as liftlog-v25, no data change. Fixes from the 2026-12-11 checks-and-balances pass: (1) Service worker loads the page network-first and fills its cache past the browser's HTTP cache, so a publish shows on the next open; About shows the version. (2) Set-to-set adjustment had the weight term backwards: going heavier read as harder, lighter as easier. (3) Mid-workout ramp bump now moves the whole top-set group and re-targets it, so doing the bumped sets as told no longer drops the rest. (4) Any touch cancels auto-advance; RIR picker writes to its own exercise. (5) "− Set" on a logged set needs a second tap. (6) Grind drop under 50 lb now drops one step. (7) CSV: "1,000" reads as 1000; Strong's "Duration (sec)" read. (8) Mid-workout bump only counts a lighter set at 80%+ of the top weight (Amir chose), so warm-ups never bump.
 
