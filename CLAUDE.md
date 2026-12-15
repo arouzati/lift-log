@@ -66,7 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).
+- Built 2026-12-15, not published, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training. Publish as liftlog-v27.
+
+Last published: Published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).
 
 Before that: published 2026-12-11 as liftlog-v25, no data change. Fixes from the 2026-12-11 checks-and-balances pass: (1) Service worker loads the page network-first and fills its cache past the browser's HTTP cache, so a publish shows on the next open; About shows the version. (2) Set-to-set adjustment had the weight term backwards: going heavier read as harder, lighter as easier. (3) Mid-workout ramp bump now moves the whole top-set group and re-targets it, so doing the bumped sets as told no longer drops the rest. (4) Any touch cancels auto-advance; RIR picker writes to its own exercise. (5) "− Set" on a logged set needs a second tap. (6) Grind drop under 50 lb now drops one step. (7) CSV: "1,000" reads as 1000; Strong's "Duration (sec)" read. (8) Mid-workout bump only counts a lighter set at 80%+ of the top weight (Amir chose), so warm-ups never bump.
 

@@ -395,7 +395,9 @@ const vLog=()=>{const a=S.active;
   <div class="acts" style="margin-top:24px">${nxe>=0?`<button class="p" data-act="go" data-v="${nxe}">Next: ${esc(short(a.ex[nxe].n))}</button>`:''}</div>`+foot};
 
 const vDone=()=>{const s=S.sum,recs=s.ex.flatMap(e=>e.rec.map(r=>({...r,n:e.n})));
-  return`<p class="mute sm" style="margin:0 0 4px">${fd(s.date)}</p><h1>Workout complete</h1><div class="tile"><h3>${esc(s.title)}</h3><div class="grid3" style="margin-top:16px"><div><div class="big num">${s.min}</div><span class="mute">minutes</span></div><div><div class="big num">${s.sets}</div><span class="mute">sets</span></div><div><div class="big num">${kfmt(s.vol)}</div><span class="mute">lb moved</span></div></div></div>
+  // Watch reminder, end of workout: stop the watch so it doesn't keep recording
+  const ws=S.watch!==false&&!s.wstop?`<div class="tile wrem" role="alert">${icon('watch')}<div><strong>Stop your watch</strong><p class="mute sm" style="margin:2px 0 0">End the workout on your watch or tracker so it stops recording.</p></div><button data-act="wstop">Done</button></div>`:'';
+  return`<p class="mute sm" style="margin:0 0 4px">${fd(s.date)}</p><h1>Workout complete</h1>${ws}<div class="tile"><h3>${esc(s.title)}</h3><div class="grid3" style="margin-top:16px"><div><div class="big num">${s.min}</div><span class="mute">minutes</span></div><div><div class="big num">${s.sets}</div><span class="mute">sets</span></div><div><div class="big num">${kfmt(s.vol)}</div><span class="mute">lb moved</span></div></div></div>
   ${recs.length?`<h2>Records</h2><div class="recs">${recs.map(r=>`<div class="tile"><div class="hrow">${icon('trophy')}<strong class="num">${esc(r.v)}</strong></div><p style="margin:12px 0 4px">${esc(short(r.n))}</p><span class="mute sm">${r.t}</span></div>`).join('')}</div>`:''}
   <h2>Details</h2><div class="tile">${s.ex.map(e=>`<div class="ex"><div><strong>${esc(e.n)}</strong><br><span class="mute num">${e.sets} set${e.sets===1?'':'s'}${e.vol?' · '+Math.round(e.vol).toLocaleString()+' lb volume':''}</span></div><div class="num" style="white-space:nowrap">${esc(e.best)}${e.rec.length?' '+`<span style="color:var(--amber)">${icon('trophy')}</span>`:''}</div></div>`).join('')}</div>
   ${s.changed&&rt(s.key)?`<div class="tile"><h3>You changed this workout</h3><p class="mute" style="margin:4px 0 0">Keep the new exercise list and set counts in ${esc(s.title)}?</p><div class="acts"><button data-act="saver">Update routine</button></div></div>`:''}
@@ -483,7 +485,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='history')return vHist();
   if(v==='me')return mback+'<h1>About you</h1>'+meForm();
   if(v==='warm')return mback+`<h1>Knee warm-up</h1><div class="tile"><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label><p class="mute" style="margin:8px 0 0">About 8 minutes: backward walk, tibialis raises, Patrick steps and ATG split squats. You can also switch it off for a single workout from the routine preview.</p></div>`;
-  if(v==='watch')return mback+`<h1>Watch reminder</h1><div class="tile"><label class="tg"><input type="checkbox" id="watchr" ${S.watch!==false?'checked':''}> Remind me to start my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away.</p></div>`;
+  if(v==='watch')return mback+`<h1>Watch reminders</h1><div class="tile"><label class="tg"><input type="checkbox" id="watchr" ${S.watch!==false?'checked':''}> Remind me to start and stop my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away. When you finish, the summary asks you to stop it.</p></div>`;
   if(v==='custom')return mback+`<h1>My exercises</h1><div class="tile">${S.custom.length?S.custom.map(c=>`<div class="ex"><div><strong>${esc(c.n)}</strong><br><span class="mute sm">${esc(c.g||'Other')} · ${META[c.c]}</span></div><button data-act="cdel" data-v="${esc(c.n)}" aria-label="Delete ${esc(c.n)}" style="padding:0;width:44px">${icon('x')}</button></div>`).join(''):'<span class="mute">You have not created any exercises. Use "Create your own exercise" when adding one to a routine or workout.</span>'}</div>`;
   if(v==='backup')return mback+`<h1>Back up</h1><div class="tile"><p class="mute" style="margin:0">Your history is stored on this phone only. Save a backup file to iCloud Drive or Files so you can restore it. ${S.lastBackup?'Last backup '+new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'})+'.':'No backup saved yet.'}</p><div class="acts"><button class="p" data-act="backup">Save backup file</button><button data-act="copy">Copy as text</button></div><p class="mute" id="bmsg" style="margin:8px 0 0"></p></div>`;
   if(v==='csv')return vCsv();
@@ -492,7 +494,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p><p class="mute sm" id="appver" style="margin:8px 0 0"></p></div>`;
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Never';
   return`<h1>More</h1>`+
-  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminder',S.watch!==false?'On':'Off','watch'))+
+  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminders',S.watch!==false?'On':'Off','watch'))+
   msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me')+mrow('Levels and rank','','progress','nav'))+
   msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Import from a spreadsheet','','csv')+mrow('Start over','','reset'))+
   msec('Zoor',mrow('About','','about'))};
@@ -712,6 +714,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
       A.cur=i}
     pick=null;save();render();window.scrollTo(0,0)}
   else if(a==='wok'&&A){A.watch=false;save();render()}
+  else if(a==='wstop'&&S.sum){S.sum.wstop=true;save();render()}
   else if(a==='go'){A.cur=+v;save();render();window.scrollTo(0,0)}
   else if(a==='mv'&&E0){const j=A.cur+ +v;if(A.ex[j]){[A.ex[A.cur],A.ex[j]]=[A.ex[j],A.ex[A.cur]];A.cur=j;save();render()}}
   else if(a==='rmex'&&E0){A.ex.splice(A.cur,1);A.cur=Math.max(0,Math.min(A.cur,A.ex.length-1));save();render()}
