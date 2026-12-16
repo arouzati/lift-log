@@ -66,6 +66,8 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
+Built 2026-12-16 on branch claude/project-thread-h5occx, NOT published, cache liftlog-v28, DATA CHANGE (MIG step 3->4 adds S.acts): Today tab replaces Dashboard (race countdown, this week's miles / sets / mobility minutes, week strip with lift/run/mobility dots, next lift, Log a run / Log mobility). Workout tab renamed Train. More > Training > Race (name + date). Runs and mobility listed and deletable in Workout history. Backups carry acts and race. Best lifts and Insights moved to Progress > Charts. Plain working version: the marathon block (weekly goals) and the DESIGN.md design pass come next.
+
 Empty. Published 2026-12-15 as liftlog-v27, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training.
 
 Before that: published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).

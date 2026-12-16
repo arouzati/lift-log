@@ -149,7 +149,7 @@ const META={'!':'5–8 reps','.':'10–15 reps','*':'bodyweight','~':'timed','':
 
 const seedRoutines=extra=>{const rs=Object.entries(R0).map(([id,r])=>({id,name:r.name,rot:id!=='M',nowarm:id==='M',ex:r.ex.concat(((extra||{})[id]||[]).map(n=>findDef(n,[])).filter(Boolean)).map(e=>({...e}))}));restFix(rs);return rs};
 const findDef=(name,custom)=>{const c=(custom||[]).find(x=>x.n===name);if(c)return mkDef(c.c,c.n);for(const g of GROUPS)for(const raw of LIB[g].split('|'))if(rawN(raw)===name)return mkDef(rawC(raw),name);return null};
-const seed=()=>({ver:DATA_VER,hist:[],active:null,warm:true,watch:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
+const seed=()=>({ver:DATA_VER,hist:[],acts:[],active:null,warm:true,watch:true,sum:null,pex:null,routines:seedRoutines(),custom:[]});
 // Data versioning. S.ver says which shape the saved data is in.
 // To change the shape later: add one step to the end of MIG. Nothing else to bump.
 // Each step runs once, in order, and must be safe to run twice.
@@ -162,7 +162,10 @@ const MIG=[
  // 1 -> 2: rest by exercise type. Routines still on the old blanket rest move once.
  d=>restFix(d.routines,d.custom),
  // 2 -> 3: watch reminder at workout start. On unless already set.
- d=>{if(typeof d.watch!=='boolean')d.watch=true}
+ d=>{if(typeof d.watch!=='boolean')d.watch=true},
+ // 3 -> 4: runs, other cardio and mobility sessions, kept apart from lifting history.
+ // Each: {id, date, k: run|walk|bike|cardio|mob, mi (miles, cardio only), min, note}
+ d=>{if(!Array.isArray(d.acts))d.acts=[]}
 ];
 const DATA_VER=MIG.length;
 // Bring any saved or restored data up to DATA_VER. Works on a copy, so a failed
@@ -320,19 +323,54 @@ const exLine=ex=>ex.k==='t'?ex.s.length+' × '+ex.s[0].t+'s':ex.s.length+(ex.s.l
 const rCard=(r,label)=>{const gs=[...new Set(r.ex.map(e=>groupOf(e.n)))];
   return`<button class="tile" data-act="sub" data-v="routine" data-id="${esc(r.id)}"><div class="hrow"><div>${label?`<span class="mute sm">${label}</span>`:''}<h3>${esc(r.name)}</h3></div>${icon('right')}</div><p class="mute clamp" style="margin:4px 0 0">${r.ex.length?r.ex.map(e=>esc(short(e.n))).join(', '):'No exercises yet'}</p><div class="chips">${gs.map(g=>`<span class="chip">${esc(g)}</span>`).join('')}</div></button>`};
 
-const vDash=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
+// Runs, cardio and mobility (S.acts). Mobility minutes also count the mobility routine (id M) from lifting history.
+const AK={run:'Run',walk:'Walk',bike:'Bike',cardio:'Other cardio',mob:'Mobility'};
+const isMobW=h=>h.k==='M';
+const weekOf=d0=>{const m=dk(monday(d0)),e=new Date(monday(d0));e.setDate(e.getDate()+6);const x=dk(e);
+  const ws=S.hist.filter(h=>h.date>=m&&h.date<=x),as=(S.acts||[]).filter(a=>a.date>=m&&a.date<=x);
+  return{mi:as.filter(a=>a.k==='run').reduce((t,a)=>t+(a.mi||0),0),cmin:as.filter(a=>a.k!=='mob').reduce((t,a)=>t+(a.min||0),0),
+    sets:ws.filter(h=>!isMobW(h)).reduce((t,h)=>t+hsets(h),0),mob:as.filter(a=>a.k==='mob').reduce((t,a)=>t+(a.min||0),0)+ws.filter(isMobW).reduce((t,h)=>t+(h.min||0),0),ws,as}};
+const pillarsOn=k=>{const ws=S.hist.filter(h=>h.date===k),as=(S.acts||[]).filter(a=>a.date===k);
+  return{lift:ws.some(h=>!isMobW(h)),card:as.some(a=>a.k!=='mob'),mob:ws.some(isMobW)||as.some(a=>a.k==='mob')}};
+const miF=v=>(Math.round(v*10)/10).toString();
+const daysTo=s=>Math.round((pd(s)-pd(today()))/864e5);
+const actLine=a=>AK[a.k]+(a.k!=='mob'&&a.mi?' · '+miF(a.mi)+' mi':'')+(a.min?' · '+a.min+' min':'');
+const vALog=()=>{const k=sub.k||'run',mob=k==='mob';
+  return`<button class="back" data-act="sub">${icon('back')}Today</button><h1>${mob?'Log mobility':'Log cardio'}</h1><div class="tile">
+  <label class="field" style="margin-top:0"><span>Type</span><select id="ak">${Object.entries(AK).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select></label>
+  <label class="field"><span>Date</span><input type="date" id="ad" value="${today()}" max="${today()}"></label>
+  ${mob?'':`<label class="field"><span>Distance in miles</span><input id="ami" inputmode="decimal" placeholder="e.g. 3.1"></label>`}
+  <label class="field"><span>Minutes</span><input id="amin" inputmode="numeric" placeholder="e.g. 30"></label>
+  <label class="field"><span>Note (optional)</span><input id="anote" maxlength="80" placeholder="${mob?'e.g. hips and ankles':'e.g. easy, zone 2'}"></label>
+  <div class="acts"><button class="p" data-act="asave">Save</button><span class="mute" id="amsg"></span></div></div>`};
+const vRace=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Your race</h1><div class="tile"><p class="mute" style="margin:0">Today counts down to it. Your training block will be planned back from this date.</p>
+  <label class="field"><span>Race name</span><input id="rcn" maxlength="40" value="${esc(S.race?S.race.n:'')}" placeholder="e.g. Chicago Marathon"></label>
+  <label class="field"><span>Race date</span><input type="date" id="rcd" value="${S.race?S.race.d:''}"></label>
+  <div class="acts"><button class="p" data-act="rcsave">Save</button>${S.race?'<button data-act="rcdel">Remove race</button>':''}<span class="mute" id="rcmsg"></span></div></div>`;
+const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
+  const w=weekOf(new Date()),nx=next(),m=monday(new Date()),td=today();
+  const cell=(v,l,c)=>`<div><b class="num" style="font-size:24px;color:${c}">${v}</b><br><span class="mute sm">${l}</span></div>`;
+  const dots=k=>{const p=pillarsOn(k);return[['lift','var(--coral)'],['card','var(--blue)'],['mob','var(--teal)']].filter(x=>p[x[0]]).map(x=>`<i style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:${x[1]}"></i>`).join('')};
+  const rd=S.race&&daysTo(S.race.d);
+  return`<p class="mute sm" style="margin:0 0 4px">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><h1>Today</h1>
+  ${resumeTile()}${backupDue()?`<div class="tile"><h3>Back up your history</h3><p class="mute" style="margin:4px 0 0">${S.sinceBackup} sessions since your last backup. It only lives on this phone.</p><div class="acts"><button class="p" data-act="backup">Save backup file</button></div></div>`:''}
+  ${S.race&&rd>=0?`<button class="tile" data-act="nav" data-v="more"><div class="hrow"><div><span class="mute sm">${esc(S.race.n)}</span><h3>${fd(S.race.d)}</h3></div><div style="text-align:right"><b class="num" style="font-size:24px">${rd}</b><br><span class="mute sm">day${rd===1?'':'s'}</span></div></div></button>`:''}
+  <div class="tile"><h3>This week</h3><div class="grid3" style="margin-top:12px">${cell(miF(w.mi),'miles run','var(--blue)')}${cell(w.sets,'sets lifted','var(--coral)')}${cell(w.mob,'min mobility','var(--teal)')}</div>
+   ${w.cmin?`<p class="mute sm" style="margin:8px 0 0;text-align:center">${w.cmin} min of cardio in all</p>`:''}
+   <p class="mute sm" style="margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)">Weekly goals will come from your marathon block.</p>
+   <div class="week" style="margin:12px 0 0">${['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);const k=dk(d);return`<div class="${k===td?'td':''}"><small>${l}</small>${d.getDate()}<span style="display:block;height:8px;line-height:8px">${dots(k)}</span></div>`}).join('')}</div></div>
+  <h2>Today's plan</h2>
+  ${nx&&!S.active?rCard(nx,'Lift · about '+estMin(nx.ex,S.warm&&!nx.nowarm)+' min'):''}
+  <div class="tile"><div class="acts" style="margin:0"><button class="p" data-act="sub" data-v="alog" data-id="run">Log a run</button><button data-act="sub" data-v="alog" data-id="mob">Log mobility</button></div>
+   ${w.as.length?`<ul class="list" style="margin-top:12px">${w.as.slice().reverse().map(a=>`<li><span>${esc(actLine(a))}${a.note?'<br><span class="mute sm">'+esc(a.note)+'</span>':''}</span><span class="mute num">${fd(a.date)}</span></li>`).join('')}</ul>`:''}</div>
+  ${S.me?(()=>{const{ov}=rankOf(markers());return`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><span class="mute sm">Your rank</span><h3>${RANKS[ov]}</h3></div>${icon('right')}</div>${pips(ov)}</button>`})():`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><h3>Find your level</h3><span class="mute">Six short tests across cardio, strength and mobility</span></div>${icon('right')}</div></button>`}`};
+const liftStats=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
   const tEx=new Set(rot.flatMap(r=>r.ex.map(e=>e.n))),tG=new Set([...tEx].map(groupOf)),tS=rot.reduce((t,r)=>t+r.ex.reduce((u,e)=>u+e.s.length,0),0);
   const dEx=new Set(wk.flatMap(h=>h.ex.map(e=>e.n))),dG=new Set([...dEx].map(groupOf)),dS=wk.reduce((t,h)=>t+hsets(h),0);
   const nx=next(),last7=S.hist.slice(-7);
   const best=[...new Set(S.hist.flatMap(h=>h.ex.map(e=>e.n)))].map(n=>({n,v:Math.max(0,...exHist(n).flatMap(h=>h.s.map(e1)))})).filter(x=>x.v).sort((a,b)=>b.v-a.v).slice(0,6);
   const days=Array.from({length:30},(_,i)=>{const d=new Date();d.setDate(d.getDate()-29+i);return dk(d)}),hs=new Set(S.hist.map(h=>h.date));
-  return`<p class="mute sm" style="margin:0 0 4px">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</p><h1>Dashboard</h1>
-  ${resumeTile()}${backupDue()?`<div class="tile"><h3>Back up your history</h3><p class="mute" style="margin:4px 0 0">${S.sinceBackup} workouts since your last backup. It only lives on this phone.</p><div class="acts"><button class="p" data-act="backup">Save backup file</button></div></div>`:''}
-  <div class="tile"><h3>This week</h3><div class="rings">${ring(dG.size,tG.size,'var(--blue)')}${ring(dS,tS,'var(--coral)',1)}${ring(dEx.size,tEx.size,'var(--teal)')}</div>
-  <div class="rings" style="margin:0"><div>Muscle groups<br><span class="mute sm">${tG.size} target</span></div><div>Sets<br><span class="mute sm">${tS} target</span></div><div>Exercises<br><span class="mute sm">${tEx.size} target</span></div></div></div>
-  ${S.me?(()=>{const{ov}=rankOf(markers());return`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><span class="mute sm">Your rank</span><h3>${RANKS[ov]}</h3></div>${icon('right')}</div>${pips(ov)}</button>`})():`<button class="tile" data-act="nav" data-v="progress"><div class="hrow"><div><h3>Find your level</h3><span class="mute">Six short tests across cardio, strength and mobility</span></div>${icon('right')}</div></button>`}
-  ${nx&&!S.active?rCard(nx,'Next up · about '+estMin(nx.ex,S.warm&&!nx.nowarm)+' min'):''}
-  <h2>Best lifts</h2><div class="tile">${best.length?'<span class="mute sm">Estimated one-rep max</span>'+best.map(b=>`<div class="rec"><span>${esc(short(b.n))}</span><span><i style="width:${Math.max(4,b.v/best[0].v*100)}%"></i></span><span class="num">${Math.round(b.v)} lb</span></div>`).join(''):'<span class="mute">Log a workout to see your best lifts here.</span>'}</div>
+  return`  <h2>Best lifts</h2><div class="tile">${best.length?'<span class="mute sm">Estimated one-rep max</span>'+best.map(b=>`<div class="rec"><span>${esc(short(b.n))}</span><span><i style="width:${Math.max(4,b.v/best[0].v*100)}%"></i></span><span class="num">${Math.round(b.v)} lb</span></div>`).join(''):'<span class="mute">Log a workout to see your best lifts here.</span>'}</div>
   <h2>Insights</h2><div class="grid2">
    <div class="tile"><h3>Workouts</h3><span class="mute sm">Last 7 workouts</span>${chart(48,sparkBars(last7.map(hsets),'var(--coral)'))}<div class="tl"><b class="num">${last7.length?hsets(last7[last7.length-1]):0}</b> <span class="mute">set${last7.length&&hsets(last7[last7.length-1])===1?'':'s'} last time</span></div></div>
    <div class="tile"><h3>Volume</h3><span class="mute sm">Last 7 workouts</span>${chart(48,sparkLine(last7.map(hvol),'var(--blue)'))}<div class="tl"><b class="num">${last7.length?kfmt(hvol(last7[last7.length-1])):0}</b> <span class="mute">lb last time</span></div></div>
@@ -342,7 +380,7 @@ const vDash=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
 
 const vTrain=()=>{if(sub&&sub.v==='routine'&&rt(sub.id))return vRoutine(rt(sub.id));if(sub&&sub.v==='edit'&&rt(sub.id))return pick?vPick():vEdit(rt(sub.id));
   const m=monday(new Date()),hs=new Set(S.hist.map(h=>h.date)),td=today(),nx=next();
-  return`<h1>Workout</h1><div class="week">${['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);const k=dk(d);return`<div class="${k===td?'td':''}${hs.has(k)?' dn':''}"><small>${l}</small>${d.getDate()}</div>`}).join('')}</div>
+  return`<h1>Train</h1><div class="week">${['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);const k=dk(d);return`<div class="${k===td?'td':''}${hs.has(k)?' dn':''}"><small>${l}</small>${d.getDate()}</div>`}).join('')}</div>
   ${resumeTile()}${nx&&!S.active?'<h2 style="margin-top:0">Next up</h2>'+rCard(nx,'About '+estMin(nx.ex,S.warm&&!nx.nowarm)+' min'):''}
   <div class="hrow"><h2>Routines</h2><button class="q" data-act="newr">New routine</button></div>${S.routines.map(r=>rCard(r,r.rot?'':'Not in rotation')).join('')}
   <h2>More</h2><div class="tile" style="padding:0 16px"><ul class="list"><li><button class="q" style="text-decoration:none;color:var(--ink);padding:0" data-act="empty">Empty workout</button><span class="mute">Start from nothing</span></li></ul></div>`};
@@ -476,13 +514,15 @@ const vCharts=()=>{const names=[...new Set(S.hist.flatMap(h=>h.ex.filter(e=>e.s.
   <h2>Weekly volume</h2><div class="tile"><span class="mute sm">All exercises, last 8 weeks, in lb</span>${chart(180,barChart(wks.map(w=>w.v),wks.map((w,i)=>i%2?'':w.l),'var(--coral)'))}</div>
   <h2>Sets by muscle group</h2><div class="tile"><span class="mute sm">Last 4 weeks</span>${gl.length?gl.map(([g,v])=>`<div class="rec"><span>${esc(g)}</span><span><i style="width:${v/gm*100}%;background:var(--teal)"></i></span><span class="num">${v}</span></div>`).join(''):'<p class="mute">Nothing logged in the last 4 weeks.</p>'}</div>`};
 
-const vProgress=()=>ptab==='ch'?vCharts():vLevels();
-const vHist=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Workout history</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute num">${fd(h.date)} · ${h.min?h.min+' min · ':''}${hsets(h)} sets · ${Math.round(hvol(h)).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`).join(''):'<p class="mute">No workouts yet.</p>');
+const vProgress=()=>ptab==='ch'?vCharts()+(S.hist.length?liftStats():''):vLevels();
+const vHist=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Workout history</h1>`+(S.hist.length?S.hist.slice().reverse().map(h=>`<div class="tile"><details><summary><span><strong>${esc(h.title)}</strong><br><span class="mute num">${fd(h.date)} · ${h.min?h.min+' min · ':''}${hsets(h)} sets · ${Math.round(hvol(h)).toLocaleString()} lb</span></span></summary><ul class="list">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></div>`).join(''):'<p class="mute">No workouts yet.</p>')+
+  `<h2>Cardio and mobility</h2>`+((S.acts||[]).length?`<div class="tile" style="padding:0 16px"><ul class="list">${S.acts.slice().reverse().map(a=>`<li style="align-items:center"><span>${esc(actLine(a))}<br><span class="mute sm num">${fd(a.date)}${a.note?' · '+esc(a.note):''}</span></span><button data-act="adel" data-v="${esc(a.id)}" style="padding:0 12px">${armed==='adel'+a.id?'Tap again':icon('x')}</button></li>`).join('')}</ul></div>`:'<p class="mute">None logged yet.</p>');
 const mrow=(label,right,v,act='sub')=>`<li style="padding:0"><button class="rowb" data-act="${act}" data-v="${v}"><span>${label}</span><span class="mute">${right||''}${icon('right')}</span></button></li>`;
 const msec=(title,rows)=>`<h2>${title}</h2><div class="tile" style="padding:0 16px"><ul class="list">${rows}</ul></div>`;
 const mback=`<button class="back" data-act="sub">${icon('back')}More</button>`;
 const vMore=()=>{const v=sub&&sub.v;
   if(v==='history')return vHist();
+  if(v==='race')return vRace();
   if(v==='me')return mback+'<h1>About you</h1>'+meForm();
   if(v==='warm')return mback+`<h1>Knee warm-up</h1><div class="tile"><label class="tg"><input type="checkbox" id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label><p class="mute" style="margin:8px 0 0">About 8 minutes: backward walk, tibialis raises, Patrick steps and ATG split squats. You can also switch it off for a single workout from the routine preview.</p></div>`;
   if(v==='watch')return mback+`<h1>Watch reminders</h1><div class="tile"><label class="tg"><input type="checkbox" id="watchr" ${S.watch!==false?'checked':''}> Remind me to start and stop my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away. When you finish, the summary asks you to stop it.</p></div>`;
@@ -494,13 +534,13 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p><p class="mute sm" id="appver" style="margin:8px 0 0"></p></div>`;
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Never';
   return`<h1>More</h1>`+
-  msec('Training',mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminders',S.watch!==false?'On':'Off','watch'))+
+  msec('Training',mrow('Race',S.race?esc(S.race.n):'Not set','race')+mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('Routines',S.routines.length,'train','nav')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminders',S.watch!==false?'On':'Off','watch'))+
   msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me')+mrow('Levels and rank','','progress','nav'))+
   msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Import from a spreadsheet','','csv')+mrow('Start over','','reset'))+
   msec('Zoor',mrow('About','','about'))};
 
-const V={dash:vDash,train:vTrain,workout:vLog,progress:vProgress,more:vMore};
-const TABS=[['dash','Dashboard'],['train','Workout'],['plus',''],['progress','Progress'],['more','More']];
+const V={dash:vToday,train:vTrain,workout:vLog,progress:vProgress,more:vMore};
+const TABS=[['dash','Today'],['train','Train'],['plus',''],['progress','Progress'],['more','More']];
 const cur=()=>{const h=location.hash.slice(1);return V[h]?h:(S.active?'workout':'dash')};
 const go=v=>{if(location.hash.slice(1)===v)render();else location.hash=v;window.scrollTo(0,0)};
 
@@ -671,7 +711,7 @@ const csvGo=()=>{if(csvP.mode==='rt')return rtGo();const P=csvP,k=P.unit==='kg'?
   let i=0;ws.forEach(w=>{const ex=[];w.ex.forEach(e=>{const n=P.map[e.n]||e.n,s=e.s.map(x=>x.w?{...x,w:lbs(x.w,k)}:x),o=ex.find(y=>y.n===n);if(o)o.s.push(...s);else ex.push({n,s})});
     S.hist.push({id:'i'+Date.now()+'-'+(i++),date:w.date,title:w.title,min:w.min||0,k:null,ex})});
   S.hist.sort((x,y)=>String(x.date).localeCompare(String(y.date)));csvP=null;save();render();const el=$('#csvmsg');if(el)el.textContent='Added '+ws.length+' workout'+(ws.length===1?'':'s')+' to your history.'};
-const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm,warm:S.warm,watch:S.watch});
+const backupData=()=>JSON.stringify({app:'zoor',ver:S.ver,hist:S.hist,acts:S.acts,race:S.race,routines:S.routines,custom:S.custom,me:S.me,bm:S.bm,warm:S.warm,watch:S.watch});
 const backed=m=>{S.lastBackup=Date.now();S.sinceBackup=0;save();render();const el=$('#bmsg');if(el)el.textContent=m};
 const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();let file=null;try{file=new File([data],name,{type:'application/json'})}catch(e){}
   if(file&&navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:'Zoor backup'}).then(()=>backed('Saved.'),()=>{});return}
@@ -680,7 +720,7 @@ const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();
 document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input');
   if(inp&&S.active){clearTimeout(advT);kp={s:+inp.dataset.s,f:inp.dataset.f,fresh:true};unlock();render();const t=document.querySelector('.row2 input.act');if(t)t.scrollIntoView({block:'center'});return}
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,A=S.active,R=sub&&rt(sub.id);
-  if(!['discard','reset','rdel','rmset'].includes(a))armed='';
+  if(!['discard','reset','rdel','rmset','adel'].includes(a))armed='';
   if(!['rest','rtog','rset'].includes(a))clearTimeout(advT);
   if(!['k','rest','rtog','rset'].includes(a))kp=null;
   const E0=A&&A.ex[A.cur];
@@ -694,7 +734,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='sw'){if(!sw){sw=Date.now();b.textContent='Stop'}else{$('#bv').value=Math.round((Date.now()-sw)/1000);sw=null;b.textContent='Start stopwatch';$('#swt').textContent=''}}
   else if(a==='bsave'){const x=$('#bv').value.trim(),n=+x;if(x===''||isNaN(n)||n<0||(be==='sit'&&n>10)){$('#bmsg').textContent='Enter a number first.';return}S.bm=S.bm||{};(S.bm[be]=S.bm[be]||[]).push({d:today(),v:Math.round(n*10)/10});be=null;save();render()}
   else if(a==='plus'){pick=null;done=false;if(A)go('workout');else{const n=next();sub=n?{v:'routine',id:n.id}:null;go('train')}}
-  else if(a==='sub'){pick=null;sub=v?{v,id:b.dataset.id}:null;render();window.scrollTo(0,0)}
+  else if(a==='sub'){pick=null;sub=v?{v,id:b.dataset.id,k:b.dataset.id}:null;if(v==='routine'&&cur()!=='train')go('train');else{render();window.scrollTo(0,0)}}
   else if(a==='start')start(v);
   else if(a==='empty')start(null);
   else if(a==='newr'){const id='r'+Date.now();S.routines.push({id,name:'New routine',rot:true,ex:[]});save();sub={v:'edit',id};render();window.scrollTo(0,0)}
@@ -733,11 +773,18 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='cdel'){S.custom=S.custom.filter(c=>c.n!==v);save();render()}
   else if(a==='csvgo'&&csvP)csvGo();
   else if(a==='csvx'){csvP=null;render()}
+  else if(a==='asave'){const k=$('#ak').value,d=$('#ad').value,mi=$('#ami')?+$('#ami').value:0,min=+$('#amin').value,note=$('#anote').value.trim();
+    if(!d||d>today()||isNaN(mi)||mi<0||mi>200||isNaN(min)||min<0||min>1440||(!mi&&!min)){$('#amsg').textContent=k==='mob'?'Enter the minutes.':'Enter the miles or the minutes.';return}
+    S.acts=S.acts||[];S.acts.push({id:'a'+Date.now(),date:d,k,mi:k==='mob'?0:Math.round(mi*100)/100,min:Math.round(min),note});S.acts.sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+    S.sinceBackup=(S.sinceBackup||0)+1;sub=null;save();render();window.scrollTo(0,0)}
+  else if(a==='adel'){if(armed==='adel'+v){armed='';S.acts=S.acts.filter(x=>x.id!==v);save();render()}else{armed='adel'+v;render()}}
+  else if(a==='rcsave'){const n=$('#rcn').value.trim(),d=$('#rcd').value;if(!n||!d){$('#rcmsg').textContent='Enter a name and a date.';return}S.race={n,d};sub=null;save();render()}
+  else if(a==='rcdel'){delete S.race;sub=null;save();render()}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
   else if(a==='import'){try{let d=JSON.parse($('#imp').value);if(!d||!Array.isArray(d.hist))throw 0;d=migrate(d);
     S.hist=d.hist.filter(h=>h&&h.date&&Array.isArray(h.ex)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
-    if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;if(typeof d.warm==='boolean')S.warm=d.warm;if(typeof d.watch==='boolean')S.watch=d.watch;
+    if(Array.isArray(d.routines)&&d.routines.length)S.routines=d.routines;if(Array.isArray(d.custom))S.custom=d.custom;if(d.me)S.me=d.me;if(d.bm)S.bm=d.bm;if(typeof d.warm==='boolean')S.warm=d.warm;if(typeof d.watch==='boolean')S.watch=d.watch;S.acts=Array.isArray(d.acts)?d.acts.filter(x=>x&&x.date&&AK[x.k]):[];if(d.race)S.race=d.race;
     save();const n=S.hist.length;render();$('#imsg').textContent='Restored '+n+' workout'+(n===1?'':'s')+'.'}catch(e){$('#imsg').textContent='That does not look like a Zoor backup.'}}
   else if(a==='reset'){if(armed==='reset'){armed='';const w=S.warm,wt=S.watch;S=seed();S.warm=w;S.watch=wt!==false;sub=null;save();render()}else{armed='reset';render()}}
 });
@@ -747,7 +794,8 @@ document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='q'){const q=t.value.trim().toLowerCase();document.querySelectorAll('.lg').forEach(g=>{let any=false;g.querySelectorAll('li').forEach(li=>{const ok=li.dataset.n.includes(q);li.hidden=!ok;any=any||ok});g.hidden=!any});return}
   if(t.id==='rn'&&sub&&rt(sub.id)){rt(sub.id).name=t.value.trim()||'Routine';save()}});
 document.addEventListener('change',ev=>{const t=ev.target,R=sub&&rt(sub.id);
-  if(t.id==='warm'){S.warm=t.checked;save();render()}
+  if(t.id==='ak'&&sub&&sub.v==='alog'){const mob=t.value==='mob',was=sub.k==='mob';sub.k=t.value;if(mob!==was){const d=$('#ad').value,mn=$('#amin').value,nt=$('#anote').value;render();$('#ad').value=d;$('#amin').value=mn;$('#anote').value=nt}}
+  else if(t.id==='warm'){S.warm=t.checked;save();render()}
   else if(t.id==='watchr'){S.watch=t.checked;save();render()}
   else if(t.id==='rot'&&R){R.rot=t.checked;save()}
   else if(t.id==='pex'){S.pex=t.value;save();render()}
