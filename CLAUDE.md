@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v27`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v28`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -53,9 +53,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ### What is built
 
-- Tabs: Dashboard, Workout, centre plus (start next / resume), Progress, More.
-- Dashboard: weekly rings, next-up card, best lifts, insight tiles, backup reminder.
-- Workout: week strip, routine cards, routine editor, empty workout.
+- Tabs: Today, Train, centre plus (start next / resume), Progress, More.
+- Today: race countdown, marathon block week, weekly goals vs done, today's plan, run and mobility log, backup reminder. Best lifts and insight tiles are on Progress > Charts.
+- Train: week strip, routine cards, routine editor, empty workout.
 - Logging: exercise strip, one exercise at a time, target column, RIR badge, custom keypad with RIR dots, rest timer with ±10 s and presets.
 - Workout complete: totals, records, offer to save changes back to the routine.
 - Progress: per-exercise chart (est. 1RM, top weight, volume), weekly volume, sets by muscle group.
@@ -66,9 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Built 2026-12-16 on branch claude/project-thread-h5occx, NOT published, cache liftlog-v28, DATA CHANGE (MIG step 3->4 adds S.acts): Today tab replaces Dashboard (race countdown, this week's miles / sets / mobility minutes, week strip with lift/run/mobility dots, next lift, Log a run / Log mobility). Workout tab renamed Train. More > Training > Race (name + date). Runs and mobility listed and deletable in Workout history. Backups carry acts and race. Best lifts and Insights moved to Progress > Charts. Marathon block built on the same branch (spec: https://claude.ai/artifact/Jws5RY1KH45BmGfUSdoc6i, research: https://claude.ai/artifact/LcvEG9YnuJL7cixvzBFLCc): More > Race turns on a 42-week block (start Monday, optional half date, long run Saturday). Template TPL in index.html; each week's running = min(template, 1.1 x last week, 1.3 x 4-week avg), long run <= 1.1 x longest run in 30 days; week 1 from last 4 weeks (floor 60 min). Today shows phase/week, goals vs done, today's runs/lift/mobility, cap reasons, pain check. Run log adds run:walk step, effort, pain (optional fields, still MIG step 4). Plain working version: the DESIGN.md design pass comes next.
+Empty. Published 2026-12-16 as liftlog-v28, DATA CHANGE (MIG step 3->4 adds S.acts): Today tab replaces Dashboard (race countdown, this week's miles / sets / mobility minutes, week strip with lift/run/mobility dots, next lift, Log a run / Log mobility). Workout tab renamed Train. More > Training > Race (name + date). Runs and mobility listed and deletable in Workout history. Backups carry acts and race. Best lifts and Insights moved to Progress > Charts. Marathon block built on the same branch (spec: https://claude.ai/artifact/Jws5RY1KH45BmGfUSdoc6i, research: https://claude.ai/artifact/LcvEG9YnuJL7cixvzBFLCc): More > Race turns on a 42-week block (start Monday, optional half date, long run Saturday). Template TPL in index.html; each week's running = min(template, 1.1 x last week, 1.3 x 4-week avg), long run <= 1.1 x longest run in 30 days; week 1 from last 4 weeks (floor 60 min). Today shows phase/week, goals vs done, today's runs/lift/mobility, cap reasons, pain check. Run log adds run:walk step, effort, pain (optional fields, still MIG step 4). Plain working version: the DESIGN.md design pass comes next (ask Amir for the section 7 brief and reference screenshots).
 
-Empty. Published 2026-12-15 as liftlog-v27, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training.
+Before that: published 2026-12-15 as liftlog-v27, no data change: "Stop your watch" note at the top of Workout complete (Done hides it). Same switch as the start note, renamed "Watch reminders" in More > Training.
 
 Before that: published 2026-12-11 as liftlog-v26, no data change: kg imports round to 2.5 lb; RPE to RIR rounds down; backups carry the knee warm-up and watch reminder switches; imported routines stay out of the "next up" rotation; a banner shows if a save fails (storage full); "1 set" / "1 workout" wording; logging toolbar fits the screen (375 px and up).
 
@@ -83,7 +83,7 @@ Before that: published 2026-12-11 as liftlog-v24, no data change: (1) RIR-driven
 - A slight progression toward a top set. Confirm with Amir what he means first.
 - Share cards for Instagram, Facebook, X and Threads. Amir finds in-app social feeds cringe. Sharing out is the route.
 - Gym profiles for his two Life Time clubs (waiting on his floor videos).
-- Cardio logging, injury flag, exercise cues or photos, automatic cloud sync.
+- Injury flag, exercise cues or photos, automatic cloud sync.
 
 ## Native iPhone app (next phase, not started)
 
