@@ -439,7 +439,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
   const ranToday=w.as.some(a=>a.date===td&&a.k!=='mob'),liftedToday=w.ws.some(h=>h.date===td&&!isMobW(h));
   const prow=(t,s,btn)=>`<div class="tile"><div class="hrow"><div style="min-width:0"><strong>${t}</strong><br><span class="mute sm">${s}</span></div>${btn}</div></div>`;
   const pbtn=(lab,p,id,pre)=>`<button style="flex:none;width:104px;white-space:nowrap;padding:0"${p?' class="p"':''} data-act="sub" data-v="alog" data-id="${id}"${pre!=null?` data-pre="${pre}"`:''}>${lab}</button>`;
-  const runRows=dp.run.map(r=>prow(`${r.n}, ${unitF(r.v,u)}`,r.race?'Planned walk breaks':r.opt?'Optional, easy':'Run:walk '+rwTxt,pbtn(ranToday?'Log another':'Log run',!ranToday,'run',r.v))).join('');
+  const runRows=dp.run.map(r=>prow(`${r.n}, ${unitF(r.v,u)}`,r.race?'Planned walk breaks':r.opt?'Optional, easy':'Run:walk '+rwTxt+(rwTxt.includes(':')?'<br>Run about 4.5–5 mph, walk 3–3.5 mph':''),pbtn(ranToday?'Log another':'Log run',!ranToday,'run',r.v))).join('');
   const sameDay=dp.run.length&&dp.lift&&!dp.run[0].opt?`<p class="mute sm" style="margin:8px 0 0">Run first. Lift 3 or more hours later, or keep it to upper body.</p>`:'';
   return head+pain+`<div class="tile"><h3>This week</h3><div class="grid3" style="margin-top:12px">
     ${cell(`${unitF(done,u).replace(/ (mi|min)$/,'')}<span class="mute" style="font-size:13px"> / ${unitF(bw.w,u).replace(/ (mi|min)$/,'')}</span>`,u==='mi'?'miles run':'min running','var(--blue)')}
