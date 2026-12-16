@@ -434,10 +434,12 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
   <h2>Plan and log</h2>${liftCard}
   <div class="tile"><div class="acts" style="margin:0"><button class="p" data-act="sub" data-v="alog" data-id="run">Log a run</button><button data-act="sub" data-v="alog" data-id="mob">Log mobility</button></div>${logged}</div>`+rank}
   const u=bw.u,done=u==='mi'?w.mi:w.as.filter(a=>a.k==='run').reduce((t,a)=>t+(a.min||0),0),rn=rwNow(),dp=dayPlan(bw,di);
-  const rwTxt=rn.i==null?RW[bw.wk<=6?0:bw.wk<=14?3:6]:rn.up?RW[rn.i+1]+' (moving up a step)':RW[rn.i];
+  const rwTxt=rn.i==null?RW[bw.wk<=6?0:bw.wk<=14?3:6]:rn.up?RW[rn.i+1]+', up a step':RW[rn.i];
   const hd=S.block.half?daysTo(S.block.half):-1,lastHeavy=rd<=10||(hd>=0&&hd<=7);
   const ranToday=w.as.some(a=>a.date===td&&a.k!=='mob'),liftedToday=w.ws.some(h=>h.date===td&&!isMobW(h));
-  const runRows=dp.run.map(r=>`<div class="ex"><div><strong>${r.n}, ${unitF(r.v,u)}</strong><br><span class="mute sm">${r.race?'Race with planned walk breaks':r.opt?'Optional, 15 minutes easy':'Run:walk '+rwTxt+(r.long?' · keep walk breaks':'')+' · conversational effort'}</span></div><button style="white-space:nowrap" ${ranToday?'':'class="p"'} data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">${ranToday?'Log another':'Log run'}</button></div>`).join('');
+  const prow=(t,s,btn)=>`<div class="tile"><div class="hrow"><div style="min-width:0"><strong>${t}</strong><br><span class="mute sm">${s}</span></div>${btn}</div></div>`;
+  const pbtn=(lab,p,id,pre)=>`<button style="flex:none;width:104px;white-space:nowrap;padding:0"${p?' class="p"':''} data-act="sub" data-v="alog" data-id="${id}"${pre!=null?` data-pre="${pre}"`:''}>${lab}</button>`;
+  const runRows=dp.run.map(r=>prow(`${r.n}, ${unitF(r.v,u)}`,r.race?'Planned walk breaks':r.opt?'Optional, easy':'Run:walk '+rwTxt,pbtn(ranToday?'Log another':'Log run',!ranToday,'run',r.v))).join('');
   const sameDay=dp.run.length&&dp.lift&&!dp.run[0].opt?`<p class="mute sm" style="margin:8px 0 0">Run first. Lift 3 or more hours later, or keep it to upper body.</p>`:'';
   return head+pain+`<div class="tile"><h3>This week</h3><div class="grid3" style="margin-top:12px">
     ${cell(`${unitF(done,u).replace(/ (mi|min)$/,'')}<span class="mute" style="font-size:13px"> / ${unitF(bw.w,u).replace(/ (mi|min)$/,'')}</span>`,u==='mi'?'miles run':'min running','var(--blue)')}
@@ -446,10 +448,10 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
    <p class="mute sm" style="margin:12px 0 0;text-align:center">${bw.isRace?(bw.t.race==='full'?'Marathon':'Half marathon')+' on Sunday':'Long run Saturday: '+unitF(bw.l,u)}${bw.t.cut?' · cutback week':''}</p>
    ${bw.why.length?`<p class="mute sm" style="margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)">${bw.why.join(' ')}</p>`:''}${strip}</div>
   <h2>Today's plan</h2>
-  ${dp.rest?`<div class="tile"><strong>Rest day</strong><p class="mute" style="margin:4px 0 0">A walk is fine. 10 minutes of mobility if you feel stiff.</p><div class="acts"><button data-act="sub" data-v="alog" data-id="mob">Log mobility</button></div></div>`:''}
-  ${runRows?`<div class="tile" style="padding-top:4px;padding-bottom:4px">${runRows}</div>`:''}
+  ${dp.rest?prow('Rest day','A walk is fine. Mobility if stiff.',pbtn('Log','', 'mob',null)):''}
+  ${runRows}
   ${dp.lift?(lastHeavy?`<div class="tile"><strong>Light lifting only</strong><p class="mute" style="margin:4px 0 0">No heavy legs this close to the race. Upper body or skip.</p></div>`:'')+(liftedToday?'':liftCard)+sameDay:''}
-  ${!dp.rest?`<div class="tile"><div class="hrow"><div><strong>Mobility, 10 min</strong><br><span class="mute sm">After your ${dp.run.length&&!dp.run[0].opt?'run':'lift'} · hips, ankles, upper back</span></div><button data-act="sub" data-v="alog" data-id="mob" data-pre="10">Log</button></div></div>`:''}
+  ${!dp.rest?prow('Mobility, 10 min','Hips, ankles, upper back',pbtn('Log','','mob',10)):''}
   ${logged?`<h2>Logged this week</h2><div class="tile" style="padding-top:4px">${logged}</div>`:''}`+rank};
 const liftStats=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
   const tEx=new Set(rot.flatMap(r=>r.ex.map(e=>e.n))),tG=new Set([...tEx].map(groupOf)),tS=rot.reduce((t,r)=>t+r.ex.reduce((u,e)=>u+e.s.length,0),0);
