@@ -43,7 +43,7 @@ button.tile{display:block;width:100%;text-align:left;border:0;min-height:0}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid2 .tile{margin:0}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
 /* tab bar */
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:var(--tile);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;align-items:center;padding:6px max(8px,calc(50% - 320px)) calc(6px + env(safe-area-inset-bottom))}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:7;background:rgba(36,36,36,.78);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;align-items:center;padding:6px max(8px,calc(50% - 320px)) calc(6px + env(safe-area-inset-bottom))}
 .nav button{border:0;background:none;padding:0;min-height:52px;font-size:11px;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative}
 .nav button.on{color:var(--ink);font-weight:600}
 .nav .plus{width:48px;height:48px;min-height:48px;border-radius:50%;background:var(--ink);color:var(--bg);justify-self:center}.nav .plus .ic{stroke-width:2.25}
