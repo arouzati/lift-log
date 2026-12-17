@@ -353,6 +353,36 @@ const TPL=(()=>{const T={},rnd=(v,u)=>u==='min'?Math.round(v/5)*5:Math.round(v*2
   T[40]={u:'mi',w:28.5,l:12,r:4,lf:1,mb:40};T[41]={u:'mi',w:21,l:8,r:4,lf:1,mb:40};T[42]={u:'mi',w:15,l:26.2,race:'full',r:3,lf:1,mb:40};
   return T})();
 const RW=['1:1','2:1','3:1','4:1','5:1','8:1','1 min walk per mile'];
+// Run and walk minutes for each ladder step. The last step (1 min walk per mile) uses about 12 min of running at 4.5-5 mph.
+const RWM=[[1,1],[2,1],[3,1],[4,1],[5,1],[8,1],[12,1]];
+// Interval plan for a run: 5 min walk, run/walk cycles filling the planned time, 5 min walk.
+const rwPlan=(step,mins)=>{const[r,w]=RWM[step],n=Math.max(1,Math.round(mins/(r+w))),sg=[{k:'Warm-up walk',s:300}];
+  for(let i=0;i<n;i++){sg.push({k:'Run',s:r*60});sg.push({k:'Walk',s:w*60})}sg.push({k:'Cool-down walk',s:300});return{step,n,r,w,sg}};
+const fmS=sec=>Math.floor(sec/60)+':'+pad(sec%60);
+const rwWatch=pl=>`<details style="margin-top:8px"><summary class="mute sm" style="min-height:32px">Set it up on Apple Watch</summary><ol class="mute sm" style="margin:4px 0 0;padding-left:20px">
+  <li>Open Workout on the watch and turn the Digital Crown to Indoor Run (or Outdoor Run).</li>
+  <li>Tap the Goals button, tap Custom, then tap Add.</li>
+  <li>Warmup: Time, 5:00.</li>
+  <li>Add Work: Time, ${fmS(pl.r*60)}. Add Recovery: Time, ${fmS(pl.w*60)}. Set repeats to ${pl.n} if offered, or add the pair again.</li>
+  <li>Cooldown: Time, 5:00.</li>
+  <li>Name it "Run-walk ${RW[pl.step]}" and tap Create Workout.</li></ol>
+  <p class="mute sm" style="margin:8px 0 0">The watch taps you at each switch. Make a new one when you move up a step.</p></details>`;
+let rwt=null;try{rwt=JSON.parse(localStorage.getItem('zoor.rwt'))}catch(e){}
+const rwSave=()=>{try{rwt?localStorage.setItem('zoor.rwt',JSON.stringify(rwt)):localStorage.removeItem('zoor.rwt')}catch(e){}};
+// Where the timer is now: segment index, seconds left in it, seconds elapsed.
+const rwAt=()=>{const el=Math.floor(((rwt.paused||Date.now())-rwt.start)/1000);let t=0;for(let i=0;i<rwt.sg.length;i++){t+=rwt.sg[i].s;if(el<t)return{i,left:t-el,el}}return{i:rwt.sg.length,left:0,el}};
+const vRWT=()=>{const a=rwAt(),sg=rwt.sg[a.i],done=!sg,tot=rwt.sg.reduce((t,x)=>t+x.s,0),nx=rwt.sg[a.i+1],run=sg&&sg.k==='Run',cyc=rwt.sg.slice(0,a.i+1).filter(x=>x.k==='Run').length;
+  return`<h1>Run-walk ${esc(RW[rwt.step])}</h1><div class="tile" style="text-align:center;padding:32px 16px">
+  <div id="rwk" style="font-size:40px;font-weight:700;color:${run?'var(--blue)':'var(--ink)'}">${done?'Done':esc(sg.k)}</div>
+  <div id="rwl" class="num" style="font-size:72px;font-weight:700;line-height:1.1">${done?'0:00':fmS(a.left)}</div>
+  <p class="mute" id="rwn" style="margin:8px 0 0">${done?'Nice work. Log it below.':(run||sg.k==='Walk'?'Round '+cyc+' of '+rwt.n:'')+(nx?' · next: '+nx.k.toLowerCase()+' '+fmS(nx.s):'')}</p>
+  <div class="rbar" style="margin-top:16px"><i id="rwb" style="width:${Math.min(100,a.el/tot*100)}%"></i></div>
+  <p class="mute sm num" id="rwe" style="margin:8px 0 0">${fmS(Math.min(a.el,tot))} of ${fmS(tot)}</p></div>
+  <p class="mute sm">Run about 4.5–5 mph, walk 3–3.5 mph. Slow down if you can't talk in full sentences. Keep the phone's sound on to hear the beeps.</p>
+  <div class="acts">${done?'':`<button data-act="rwpause">${rwt.paused?'Resume':'Pause'}</button>`}<button class="p" data-act="rwstop">${done?'Log this run':'Finish and log'}</button><button data-act="rwx">${armed==='rwx'?'Tap again to discard':'Discard'}</button></div>`};
+// Beep and re-draw when a segment ends.
+setInterval(()=>{if(!rwt||rwt.paused)return;const a=rwAt();if(a.i!==rwt.last){const first=rwt.last==null;rwt.last=a.i;rwSave();if(!first){beep();try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}}if(cur()==='dash'&&!(sub&&sub.v==='alog'))render();return}
+  const l=$('#rwl');if(l){const tot=rwt.sg.reduce((t,x)=>t+x.s,0);l.textContent=fmS(a.left);$('#rwb').style.width=Math.min(100,a.el/tot*100)+'%';$('#rwe').textContent=fmS(Math.min(a.el,tot))+' of '+fmS(tot)}},250);
 const EFF={easy:'Easy',steady:'Steady',hard:'Hard'};
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const wkBetween=(a,b)=>Math.round((monday(b)-monday(a))/(7*864e5));
@@ -390,7 +420,7 @@ const dayPlan=(bw,i)=>{const t=bw.t,run=[],lift=[];
   else{if(rd.includes(i))run.push({n:'Easy run',v:bw.easy});if(i===5)run.push({n:'Long run',v:bw.l,long:1})}
   if(i===0||(t.lf>=2&&i===2))lift.push(1);
   return{run,lift:lift.length>0,rest:!run.length&&!lift.length}};
-const vALog=()=>{const k=sub.k||'run',mob=k==='mob',run=k==='run',rn=rwNow(),pre=sub.pre||{},bw=blockWeek(),rdef=rn.i!=null?(rn.up?rn.i+1:rn.i):bw?(bw.wk<=6?0:bw.wk<=14?3:6):null;
+const vALog=()=>{const k=sub.k||'run',mob=k==='mob',run=k==='run',rn=rwNow(),pre=sub.pre||{},bw=blockWeek(),rdef=pre.rw!=null?pre.rw:rn.i!=null?(rn.up?rn.i+1:rn.i):bw?(bw.wk<=6?0:bw.wk<=14?3:6):null;
   return`<button class="back" data-act="sub">${icon('back')}Today</button><h1>${mob?'Log mobility':run?'Log a run':'Log cardio'}</h1><div class="tile">
   <label class="field" style="margin-top:0"><span>Type</span><select id="ak">${Object.entries(AK).map(([v,l])=>`<option value="${v}" ${v===k?'selected':''}>${l}</option>`).join('')}</select></label>
   <label class="field"><span>Date</span><input type="date" id="ad" value="${today()}" max="${today()}"></label>
@@ -411,7 +441,7 @@ const vRace=()=>`<button class="back" data-act="sub">${icon('back')}More</button
   <p class="mute sm" style="margin:12px 0 0">The block is 42 weeks at most, with the long run on Saturday. It plans each week from what you logged, never more than 10% past your longest run of the last 30 days.</p>
   <div class="acts"><button class="p" data-act="rcsave">Save</button>${S.race?'<button data-act="rcdel">Remove race</button>':''}<span class="mute" id="rcmsg"></span></div></div>`;
 const dotI=c=>`<i style="display:inline-block;width:6px;height:6px;border-radius:50%;margin:0 1px;background:${c}"></i>`;
-const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
+const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='alog'))return vRWT();
   const w=weekOf(new Date()),nx=next(),m=monday(new Date()),td=today(),bw=blockWeek(),di=(new Date().getDay()+6)%7;
   const cell=(v,l,c)=>`<div><b class="num" style="font-size:24px;color:${c}">${v}</b><br><span class="mute sm">${l}</span></div>`;
   const C={lift:'var(--coral)',card:'var(--blue)',mob:'var(--teal)'};
@@ -439,7 +469,11 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();
   const ranToday=w.as.some(a=>a.date===td&&a.k!=='mob'),liftedToday=w.ws.some(h=>h.date===td&&!isMobW(h));
   const prow=(t,s,btn)=>`<div class="tile"><div class="hrow"><div style="min-width:0"><strong>${t}</strong><br><span class="mute sm">${s}</span></div>${btn}</div></div>`;
   const pbtn=(lab,p,id,pre)=>`<button style="flex:none;width:104px;white-space:nowrap;padding:0"${p?' class="p"':''} data-act="sub" data-v="alog" data-id="${id}"${pre!=null?` data-pre="${pre}"`:''}>${lab}</button>`;
-  const runRows=dp.run.map(r=>prow(`${r.n}, ${unitF(r.v,u)}`,r.race?'Planned walk breaks':r.opt?'Optional, easy':'Run:walk '+rwTxt+(rwTxt.includes(':')?'<br>Run about 4.5–5 mph, walk 3–3.5 mph':''),pbtn(ranToday?'Log another':'Log run',!ranToday,'run',r.v))).join('');
+  const stepI=rn.i==null?(bw.wk<=6?0:bw.wk<=14?3:6):rn.up?rn.i+1:rn.i;
+  const runRows=dp.run.map(r=>{if(r.race||r.opt)return prow(`${r.n}, ${unitF(r.v,u)}`,r.race?'Planned walk breaks':'Optional, easy',pbtn(ranToday?'Log another':'Log run',!ranToday,'run',r.v));
+    const mins=u==='min'?r.v:Math.round(r.v*13),pl=rwPlan(stepI,mins);
+    return`<div class="tile"><strong>${r.n}, ${unitF(r.v,u)}</strong><br><span class="mute sm">Run:walk ${rwTxt} · ${pl.n} rounds</span><br><span class="mute sm">5 min walk before and after</span><br><span class="mute sm">Run about 4.5–5 mph, walk 3–3.5 mph</span>
+     <div class="acts"><button ${ranToday?'':'class="p"'} style="flex:1" data-act="rwgo" data-v="${mins}" data-id="${stepI}">${rwt?'Back to timer':'Start timer'}</button><button style="flex:1" data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">${ranToday?'Log another':'Log run'}</button></div>${rwWatch(pl)}</div>`}).join('');
   const sameDay=dp.run.length&&dp.lift&&!dp.run[0].opt?`<p class="mute sm" style="margin:8px 0 0">Run first. Lift 3 or more hours later, or keep it to upper body.</p>`:'';
   return head+pain+`<div class="tile"><h3>This week</h3><div class="grid3" style="margin-top:12px">
     ${cell(`${unitF(done,u).replace(/ (mi|min)$/,'')}<span class="mute" style="font-size:13px"> / ${unitF(bw.w,u).replace(/ (mi|min)$/,'')}</span>`,u==='mi'?'miles run':'min running','var(--blue)')}
@@ -809,7 +843,7 @@ const doBackup=()=>{const name='zoor-backup-'+today()+'.json',data=backupData();
 document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input');
   if(inp&&S.active){clearTimeout(advT);kp={s:+inp.dataset.s,f:inp.dataset.f,fresh:true};unlock();render();const t=document.querySelector('.row2 input.act');if(t)t.scrollIntoView({block:'center'});return}
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,v=b.dataset.v,A=S.active,R=sub&&rt(sub.id);
-  if(!['discard','reset','rdel','rmset','adel'].includes(a))armed='';
+  if(!['discard','reset','rdel','rmset','adel','rwx'].includes(a))armed='';
   if(!['rest','rtog','rset'].includes(a))clearTimeout(advT);
   if(!['k','rest','rtog','rset'].includes(a))kp=null;
   const E0=A&&A.ex[A.cur];
@@ -875,6 +909,11 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
     if($('#rcb').checked){if(!st||st>=d){$('#rcmsg').textContent='The block has to start before the race.';return}if(h&&(h<=st||h>=d)){$('#rcmsg').textContent='The half has to fall inside the block.';return}S.block={start:dk(monday(pd(st))),half:h||null,long:5}}else delete S.block;
     S.race={n,d};sub=null;save();render()}
   else if(a==='rcdel'){delete S.race;delete S.block;sub=null;save();render()}
+  else if(a==='rwgo'){if(!rwt){const pl=rwPlan(+b.dataset.id,+v);rwt={start:Date.now(),step:pl.step,n:pl.n,sg:pl.sg,last:null};rwSave()}
+    unlock();try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})},()=>{})}catch(e){}sub={v:'rwt'};render();window.scrollTo(0,0)}
+  else if(a==='rwpause'&&rwt){if(rwt.paused){rwt.start+=Date.now()-rwt.paused;delete rwt.paused}else rwt.paused=Date.now();rwSave();render()}
+  else if(a==='rwstop'&&rwt){const x=rwAt(),min=Math.max(1,Math.round(x.el/60)),st=rwt.step;rwt=null;rwSave();sub={v:'alog',k:'run',pre:{min,rw:st}};render();window.scrollTo(0,0)}
+  else if(a==='rwx'&&rwt){if(armed==='rwx'){armed='';rwt=null;rwSave();sub=null;render()}else{armed='rwx';render()}}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}
   else if(a==='import'){try{let d=JSON.parse($('#imp').value);if(!d||!Array.isArray(d.hist))throw 0;d=migrate(d);
