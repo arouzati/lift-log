@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v29`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v29` live, `liftlog-v30` on the branch) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -65,6 +65,8 @@ Everything is in the repo root. No build step. No dependencies.
 - Logic: RIR-aware double progression, set-to-set adjustment, least-recently-done rotation.
 
 ## Update queue (build these, publish only on "update")
+
+Built on branch claude/project-thread-h5occx, NOT published, cache liftlog-v30, no data change: Coach card look (Amir chose design direction B, 2026-12-21). Black background, cream text, Barlow body and Barlow Condensed italic headings (self-hosted in fonts/, OFL, cached by sw.js). Gold marks only today's Start. Today: big lapis hero card for today's run (title, run:walk, speeds left, round Start right), Log run and Apple Watch links under it, This week as one big number with daily run bars, then lifts / mobility / long run, race countdown at the bottom.
 
 Empty. Published 2026-12-17 as liftlog-v29, no data change: run-walk timer on Today (Start timer: 5 min walk, run/walk rounds from the ladder step, 5 min walk; beeps at each switch, screen kept awake, survives reload via localStorage key zoor.rwt, Finish and log pre-fills minutes and step). Apple Watch custom-workout steps under each run. Treadmill guide: run about 4.5-5 mph, walk 3-3.5 mph. Tab bar is translucent and blurred.
 
