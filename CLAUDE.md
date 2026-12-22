@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v29` live, `liftlog-v30` on the branch) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v30`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,9 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Built on branch claude/project-thread-h5occx, NOT published, cache liftlog-v30, no data change: Coach card look (Amir chose design direction B, 2026-12-21). Black background, cream text, Barlow body and Barlow Condensed italic headings (self-hosted in fonts/, OFL, cached by sw.js). Gold marks only today's Start. Today: big lapis hero card for today's run (title, run:walk, speeds left, round Start right), Log run and Apple Watch links under it, This week as one big number with daily run bars, then lifts / mobility / long run, race countdown at the bottom.
+Empty. Published 2026-12-22 as liftlog-v30, no data change: Coach card look (Amir chose design direction B, 2026-12-21). Black background, cream text, Barlow body and Barlow Condensed italic headings (self-hosted in fonts/, OFL, cached by sw.js). Gold marks only today's Start. Today: big lapis hero card for today's run (title, run:walk, speeds left, round Start right), Log run and Apple Watch links under it, This week as one big number with daily run bars, then lifts / mobility / long run, race countdown at the bottom.
 
-Empty. Published 2026-12-17 as liftlog-v29, no data change: run-walk timer on Today (Start timer: 5 min walk, run/walk rounds from the ladder step, 5 min walk; beeps at each switch, screen kept awake, survives reload via localStorage key zoor.rwt, Finish and log pre-fills minutes and step). Apple Watch custom-workout steps under each run. Treadmill guide: run about 4.5-5 mph, walk 3-3.5 mph. Tab bar is translucent and blurred.
+Before that: published 2026-12-17 as liftlog-v29, no data change: run-walk timer on Today (Start timer: 5 min walk, run/walk rounds from the ladder step, 5 min walk; beeps at each switch, screen kept awake, survives reload via localStorage key zoor.rwt, Finish and log pre-fills minutes and step). Apple Watch custom-workout steps under each run. Treadmill guide: run about 4.5-5 mph, walk 3-3.5 mph. Tab bar is translucent and blurred.
 
 Before that: published 2026-12-16 as liftlog-v28, DATA CHANGE (MIG step 3->4 adds S.acts): Today tab replaces Dashboard (race countdown, this week's miles / sets / mobility minutes, week strip with lift/run/mobility dots, next lift, Log a run / Log mobility). Workout tab renamed Train. More > Training > Race (name + date). Runs and mobility listed and deletable in Workout history. Backups carry acts and race. Best lifts and Insights moved to Progress > Charts. Marathon block built on the same branch (spec: https://claude.ai/artifact/Jws5RY1KH45BmGfUSdoc6i, research: https://claude.ai/artifact/LcvEG9YnuJL7cixvzBFLCc): More > Race turns on a 42-week block (start Monday, optional half date, long run Saturday). Template TPL in index.html; each week's running = min(template, 1.1 x last week, 1.3 x 4-week avg), long run <= 1.1 x longest run in 30 days; week 1 from last 4 weeks (floor 60 min). Today shows phase/week, goals vs done, today's runs/lift/mobility, cap reasons, pain check. Run log adds run:walk step, effort, pain (optional fields, still MIG step 4). Plain working version: the DESIGN.md design pass comes next (ask Amir for the section 7 brief and reference screenshots).
 
@@ -109,13 +109,14 @@ These came from a reel. Muse is verifying them. Treat as cautions, not facts.
 ## Design
 
 - Feel: clean, smart, intentional.
-- Dark charcoal background, soft grey text. Colour only on data. No exercise photos yet.
+- Coach card look (v30, Amir chose 2026-12-21): black background, cream text, Barlow + Barlow Condensed italic headings, lapis hero card. Gold only marks today's Start. Colour only on data. No exercise photos yet.
+- Kept for later: direction A "Lapis night" as a possible second theme in Settings; direction C's balance triangle graphic (project files zoor/design/keep/).
 - Bottom tab bar with icons.
 - Amir likes MacroFactor Workouts' UI. He finds Hevy clunky.
 - Curated exercise list. No odd variations.
 - Icon palette: lapis #183480, turquoise #26b2b2 / #14868e, cream #f6eedc, gold #d6a442.
 - Level names stay plain English, not Persian terms.
-- A full design pass is still owed. Amir has a DESIGN.md with the process. Ask him for it before any visual redesign.
+- Design pass in progress (DESIGN.md process): Today done in round 1; other tabs only got colours and fonts. Round 2 feedback pending.
 
 ## Not decided. Ask, don't assume.
 
