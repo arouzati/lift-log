@@ -552,10 +552,13 @@ const PEX={
  db:{new:[['Goblet Squat (Dumbbell)','Romanian Deadlift (Dumbbell)','Bench Press (Dumbbell)','Dumbbell Row','Plank'],['Lunge (Dumbbell)','Glute Bridge','Overhead Press (Dumbbell)','Rear Delt Fly (Dumbbell)','Side Plank']],
   c:['Step Up','Push Up','Lateral Raise (Dumbbell)','Hammer Curl (Dumbbell)','Single Leg Calf Raise']},
  bw:{new:[['Walking Lunge','Glute Bridge','Push Up','Plank'],['Bulgarian Split Squat','Step Up','Leg Raise','Side Plank']],c:['Wall Sit','Push Up','Single Leg Calf Raise','Deep Squat Hold']}};
+// Session length: drop exercises from the end (core and accessories go first), or add from the pool, to fit the minutes.
+const fitLen=(ex,pool,m,cap=8)=>{while(ex.length>3&&estMin(ex)>m+3)ex.pop();for(const e of pool){if(ex.length>=cap||estMin([...ex,e])>m+3)break;ex.push(e)}return ex};
 const stripW=r=>({...r,ex:r.ex.map(e=>({...e,s:e.s.map(s=>s.t!=null?{...s}:{...s,w:null})}))});
 const genRoutines=a=>{const sp=split(a.goal,a.days.length),P=PEX[a.gear]||PEX.gym,L=(a.gear==='gym'&&P[a.lift])||P.new,lists=[L[0].slice(),L[1].slice()];
   if(sp.l>=3)lists.push(P.c.slice());if(a.goal==='run'||a.goal==='both'){if(!lists[0].includes('Single Leg Calf Raise')&&!lists[0].includes('Standing Calf Raise (Machine)'))lists[0].push('Single Leg Calf Raise')}
-  const rs=lists.map((ns,i)=>({id:'p'+'ABC'[i],name:'Full body '+'ABC'[i],rot:true,ex:ns.map(n=>findDef(n,[])).filter(Boolean).map(e=>a.lift==='new'?{...e,fail:0}:e)}));
+  const mk=ns=>ns.map(n=>findDef(n,[])).filter(Boolean).map(e=>a.lift==='new'?{...e,fail:0}:e),all=[...new Set([...P.c,...L[0],...L[1]])];
+  const rs=lists.map((ns,i)=>({id:'p'+'ABC'[i],name:'Full body '+'ABC'[i],rot:true,ex:fitLen(mk(ns),mk(all.filter(n=>!ns.includes(n))),a.len||45,a.lift==='new'?7:8)}));
   const m=seedRoutines().find(r=>r.id==='M');if(m)rs.push(stripW(m));return rs};
 // Days of the week for each session. Long run on its day; no lift the day before it; lifts spread out; doubles only when days run short.
 const combos=(arr,k)=>k<=0?[[]]:arr.flatMap((x,i)=>combos(arr.slice(i+1),k-1).map(c=>[x,...c]));
@@ -597,8 +600,10 @@ const baseWeek=(d0=new Date())=>{const p=S.plan,sp=pSplit(),u=pUnit(),mon=monday
 // This week for whoever is using Zoor: the marathon block as before, or the setup plan's week.
 const curWeek=(d0=new Date())=>{if(!S.plan)return blockWeek(d0);const b=blockWeek(d0);
   if(b&&!b.pre&&!(S.block.stop&&dk(b.mon)>S.block.stop)){if(S.block.stop)b.lab=b.phase+' · week '+b.wk+' of 24';b.rw0=RW0[S.plan.run];return b}return baseWeek(d0)};
+// Easy runs stay inside the session length (about 12 min a mile).
+const runCap=(v,u)=>{const m=S.plan&&S.plan.len;return!m?v:Math.min(v,u==='mi'?Math.max(1,Math.round(m/12*2)/2):m)};
 const planDay=(bw,i)=>{const sp=pSplit(),lay=layout(S.plan,bw.base?sp.l:bw.t.lf,bw.base?sp.r:bw.t.r,bw.base?sp.m:0)[i],run=[];
-  if(lay.run==='long')run.push({n:'Long run',v:bw.l,long:1});else if(lay.run==='one')run.push({n:'Run',v:bw.l});else if(lay.run==='easy'&&bw.easy>=(bw.u==='mi'?1:15))run.push({n:'Easy run',v:bw.easy});
+  if(lay.run==='long')run.push({n:'Long run',v:bw.l,long:1});else if(lay.run==='one')run.push({n:'Run',v:bw.l});else if(lay.run==='easy'&&bw.easy>=(bw.u==='mi'?1:15))run.push({n:'Easy run',v:runCap(bw.easy,bw.u)});
   return{run,lift:lay.lift,mob:lay.mob,rest:!run.length&&!lay.lift&&!lay.mob}};
 const dayPlan=(bw,i)=>S.plan&&!bw.isRace?planDay(bw,i):dayPlan0(bw,i);
 // Race: weeks a safe build needs from each starting point (rough, conservative).
@@ -606,12 +611,12 @@ const raceNeed=a=>(({full:{none:42,'20':30,reg:a.mi>=15?18:26},half:{none:24,'20
 const raceWks=a=>a.rd?Math.floor((pd(a.rd)-pd(today()))/(7*864e5)):null;
 const RACEN={'5k':'5K','10k':'10K',half:'Half marathon',full:'Marathon'};
 const applyPlan=a=>{const mon=monday(new Date());if(a.rdl==='1')a={...a,rd:''};
-  S.plan={goal:a.goal,lift:a.lift,run:a.run,mi:a.mi,days:[...a.days].sort((x,y)=>x-y),long:a.long,gear:a.gear,race:a.race,rd:a.rd||null,health:a.health,start:dk(mon),made:today()};
+  S.plan={goal:a.goal,lift:a.lift,run:a.run,mi:a.mi,days:[...a.days].sort((x,y)=>x-y),long:a.long,gear:a.gear,len:a.len||45,race:a.race,rd:a.rd||null,health:a.health,start:dk(mon),made:today()};
   delete S.race;delete S.block;const wks=raceWks(a);
   if(a.race!=='none'&&a.rd&&wks>=0){S.race={n:RACEN[a.race],d:a.rd};
     if((a.race==='full'||a.race==='half')&&wks>=Math.max(2,raceNeed(a))){const end=a.race==='full'?pd(a.rd):addD(pd(a.rd),18*7),st=addD(monday(end),-41*7),s0=st>mon?st:mon;
       S.block={start:dk(s0),half:a.race==='half'?a.rd:null,long:5,plan:1};if(a.race==='half'){S.block.end=dk(end);S.block.stop=a.rd}}}};
-const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',race:'none',rd:'',rdl:'0',health:'ok'});
+const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',len:45,race:'none',rd:'',rdl:'0',health:'ok'});
 // Weekly miles as tap ranges, so nobody leaves setup to look it up.
 const MIB=[[3,'Under 5'],[8,'5–10'],[15,'10–20'],[25,'20+']],miTxt=m=>((MIB.find(x=>x[0]===+m)||[0,m])[1])+' miles a week';
 let ob={step:0,a:obDef(),msg:''};
@@ -636,7 +641,8 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
   if(st===3)return top+`<h1>Which days can you train?</h1><div class="obd">${DN.map((d,i)=>`<button class="${a.days.includes(i)?'on':''}" data-act="obday" data-v="${i}" aria-pressed="${a.days.includes(i)}" aria-label="${d}">${d[0]}</button>`).join('')}</div>
     <p class="mute" style="margin:4px 0 0">${a.days.length} day${a.days.length===1?'':'s'}${a.days.length>=2?': '+spTxt(sp)+(a.days.length>6?' One day stays a rest day.':''):'. Pick at least 2.'}</p>${msg}
     ${sp.r>1?`<h2>Long run on</h2><div class="obcs">${obChip('long',5,'Saturday')}${obChip('long',6,'Sunday')}</div>${a.days.includes(a.long)?'':`<p class="mute sm" style="margin:0">Not one of your days, so it goes on ${DN[[...a.days].sort((x,y)=>x-y).pop()]||'your last day'}.</p>`}`:''}
-    ${sp.l?`<h2>Where do you lift?</h2><div class="obcs">${obChip('gear','gym','Full gym')}${obChip('gear','db','Dumbbells at home')}${obChip('gear','bw','No equipment')}</div>`:''}`+foot('Continue');
+    ${sp.l?`<h2>Where do you lift?</h2><div class="obcs">${obChip('gear','gym','Full gym')}${obChip('gear','db','Dumbbells at home')}${obChip('gear','bw','No equipment')}</div>`:''}
+    <h2>Time per session</h2><div class="obcs">${[30,45,60,75].map(m=>obChip('len',m,m+' min')).join('')}</div><p class="mute sm" style="margin:0">Lifts and easy runs fit this. Long runs take longer.</p>`+foot('Continue');
   if(st===4)return top+`<h1>Training for a race?</h1><div class="obcs">${obChip('race','none','Not yet')}${obChip('race','5k','5K')}${obChip('race','10k','10K')}${obChip('race','half','Half')}${obChip('race','full','Marathon')}</div>
     ${a.race!=='none'?`<h2>Race date</h2><div class="obcs">${obChip('rdl','0','I know it')}${obChip('rdl','1','Not sure yet')}</div>${a.rdl==='1'?'<p class="obn">Fine. Zoor starts your base weeks now. Add the date in More > Race when you have it, and the plan builds toward it.</p>':`<label class="field"><span>Date</span><input type="date" id="obrd" value="${esc(a.rd)}" min="${today()}"></label>${raceNote(a)}`}`:''}${msg}`+foot('Continue');
   if(st===5)return top+`<h1>Anything we should go easy on?</h1>${obChoice('health','ok',"No, I'm good to go")}${obChoice('health','pain','Pain in a joint right now','Knee, hip, back, shoulder or ankle.')}${obChoice('health','doc','A doctor told me to limit exercise','Or a heart, chest or dizziness issue.')}
@@ -648,7 +654,7 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
     dp.run.forEach(r=>it.push(dotI('var(--blue)')+' '+r.n+' · '+unitF(r.v,bw.u)));if(dp.lift)it.push(dotI('var(--coral)')+' Full body '+'ABC'[li++%(pSplit().l>=3?3:2)]);if(dp.mob)it.push(dotI('var(--teal)')+' Mobility · 20 min');
     return`<li><span>${d}</span><span style="text-align:right">${it.join('<br>')}</span></li>`}).join('');
   const goalT={both:'Your hybrid plan',str:'Your strength plan',run:'Your running plan',fit:'Your fitness plan'}[a.goal];
-  const sum=[GOALS[a.goal][0],a.days.length+' days',sp.l?{gym:'full gym',db:'dumbbells',bw:'no equipment'}[a.gear]:'',S.race?S.race.n.toLowerCase()+' '+fd(S.race.d):a.race!=='none'?RACEN[a.race].toLowerCase()+', date later':''].filter(Boolean).join(' · ');
+  const sum=[GOALS[a.goal][0],a.days.length+' days',a.len+' min',sp.l?{gym:'full gym',db:'dumbbells',bw:'no equipment'}[a.gear]:'',S.race?S.race.n.toLowerCase()+' '+fd(S.race.d):a.race!=='none'?RACEN[a.race].toLowerCase()+', date later':''].filter(Boolean).join(' · ');
   const html=top.replace('5 of 5','Your plan')+`<h1>${goalT}</h1><p class="mute" style="margin:-8px 0 16px">${esc(sum)}</p>
    <div class="tile"><span class="mute sm">Week 1 · calibration</span><ul class="list" style="margin-top:4px">${rows}</ul><p class="mute sm" style="margin:8px 0 0">Plus 10 minutes of mobility after each session.</p></div>
    <div class="tile"><h3>How calibration works</h3><p class="mute" style="margin:4px 0 0">No weights are set for you. ${sp.l?'Your first two lifts find your working weights, set by set. ':''}${sp.r?'Your first runs set your level'+(a.run==='none'?', starting with run-walk 1:1':'')+'. ':''} After two weeks Zoor shows what it learned and builds week 3 from it.</p></div>`+foot('Start week 1','obgo');
@@ -1224,7 +1230,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input,
   else if(a==='rwstop'&&rwt){const x=rwAt(),min=Math.max(1,Math.round(x.el/60)),st=rwt.step;rwt=null;rwSave();sub={v:'alog',k:'run',pre:{min,rw:st}};render();window.scrollTo(0,0)}
   else if(a==='rwx'&&rwt){if(armed==='rwx'){armed='';rwt=null;rwSave();sub=null;render()}else{armed='rwx';render()}}
   else if(a==='chkok'&&S.plan){S.plan.chk=today();sub=null;save();render();window.scrollTo(0,0)}
-  else if(a==='obset'){const id=b.dataset.id;ob.a[v]=v==='long'||v==='mi'?+id:id;ob.msg='';if(v==='race'&&id!=='none'&&!ob.a.rd){const wk=Math.max(raceNeed(ob.a)||0,{full:26,half:16}[id]||12),d=addD(new Date(),wk*7);d.setDate(d.getDate()+((7-d.getDay())%7));ob.a.rd=dk(d)}render()}
+  else if(a==='obset'){const id=b.dataset.id;ob.a[v]=v==='long'||v==='mi'||v==='len'?+id:id;ob.msg='';if(v==='race'&&id!=='none'&&!ob.a.rd){const wk=Math.max(raceNeed(ob.a)||0,{full:26,half:16}[id]||12),d=addD(new Date(),wk*7);d.setDate(d.getDate()+((7-d.getDay())%7));ob.a.rd=dk(d)}render()}
   else if(a==='obday'){const i=+v,ds=ob.a.days;ob.a.days=ds.includes(i)?ds.filter(x=>x!==i):[...ds,i].sort((x,y)=>x-y);ob.msg='';render()}
   else if(a==='obback'){ob.step=Math.max(0,ob.step-1);ob.msg='';render();window.scrollTo(0,0)}
   else if(a==='obnext'){if(ob.step===3&&ob.a.days.length<2){ob.msg='Pick at least 2 days.';render();return}
