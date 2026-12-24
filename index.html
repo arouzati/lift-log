@@ -600,10 +600,21 @@ const baseWeek=(d0=new Date())=>{const p=S.plan,sp=pSplit(),u=pUnit(),mon=monday
 // This week for whoever is using Zoor: the marathon block as before, or the setup plan's week.
 const curWeek=(d0=new Date())=>{if(!S.plan)return blockWeek(d0);const b=blockWeek(d0);
   if(b&&!b.pre&&!(S.block.stop&&dk(b.mon)>S.block.stop)){if(S.block.stop)b.lab=b.phase+' · week '+b.wk+' of 24';b.rw0=RW0[S.plan.run];return b}return baseWeek(d0)};
+// Hard runs (Run better plans, after the check-in): 1 the first week, then 2. Not while on run-walk under 8:1, with joint pain, or in race week.
+// At least one easy run stays besides the long run, except on 2-run weeks. Never the day before the long run. 1st = intervals, 2nd = tempo.
+const hardN=bw=>{const p=S.plan;if(!p||p.goal!=='run'||!p.chk||p.health!=='ok'||bw.isRace)return 0;const rn=rwNow(),st=rn.i==null?(RW0[p.run]??0):rn.up?rn.i+1:rn.i;if(st<5)return 0;
+  const n=wkBetween(pd(p.chk),bw.mon||new Date())<1?1:2;return(bw.t&&bw.t.cut)||(bw.why||[]).some(w=>/Taper|Race week/.test(w))?Math.min(n,1):n};
+const hardMin=(v,u)=>u==='min'?v:Math.round(v*11);
+const hardDays=(bw,lay)=>{const n0=hardN(bw);if(!n0)return[];const L=lay.findIndex(d=>d.run==='long'),ez=lay.map((d,i)=>i).filter(i=>lay[i].run==='easy'&&hardMin(runCap(bw.easy,bw.u),bw.u)>=29);
+  const cand=ez.filter(i=>L<0||i!==(L+6)%7),n=Math.min(n0,ez.length>=2?ez.length-1:ez.length,cand.length);if(!n)return[];
+  return combos(cand,n).sort((a,b)=>gapMin(b)-gapMin(a))[0]};
+const hardRun=(k,v,u)=>{const m=hardMin(v,u);if(k===0){const n=Math.max(2,Math.min(4,Math.floor((m-15)/7))),h=n>=4?4:3;
+    return{n:'Intervals',v,hard:1,d:`10 min easy. Then ${n} × ${h} min hard with 3 min easy jogging between. 5 min easy to finish.`}}
+  const tm=Math.max(10,Math.min(20,m-15));return{n:'Tempo run',v,hard:1,d:`10 min easy. Then ${tm} min steady and hard. 5 min easy to finish.`}};
 // Easy runs stay inside the session length (about 12 min a mile).
 const runCap=(v,u)=>{const m=S.plan&&S.plan.len;return!m?v:Math.min(v,u==='mi'?Math.max(1,Math.round(m/12*2)/2):m)};
-const planDay=(bw,i)=>{const sp=pSplit(),lay=layout(S.plan,bw.base?sp.l:bw.t.lf,bw.base?sp.r:bw.t.r,bw.base?sp.m:0)[i],run=[];
-  if(lay.run==='long')run.push({n:'Long run',v:bw.l,long:1});else if(lay.run==='one')run.push({n:'Run',v:bw.l});else if(lay.run==='easy'&&bw.easy>=(bw.u==='mi'?1:15))run.push({n:'Easy run',v:runCap(bw.easy,bw.u)});
+const planDay=(bw,i)=>{const sp=pSplit(),ly=layout(S.plan,bw.base?sp.l:bw.t.lf,bw.base?sp.r:bw.t.r,bw.base?sp.m:0),lay=ly[i],run=[],hd=hardDays(bw,ly);
+  if(lay.run==='long')run.push({n:'Long run',v:bw.l,long:1});else if(lay.run==='one')run.push({n:'Run',v:bw.l});else if(lay.run==='easy'&&hd.includes(i))run.push(hardRun(hd.indexOf(i),runCap(bw.easy,bw.u),bw.u));else if(lay.run==='easy'&&bw.easy>=(bw.u==='mi'?1:15))run.push({n:'Easy run',v:runCap(bw.easy,bw.u)});
   return{run,lift:lay.lift,mob:lay.mob,rest:!run.length&&!lay.lift&&!lay.mob}};
 const dayPlan=(bw,i)=>S.plan&&!bw.isRace?planDay(bw,i):dayPlan0(bw,i);
 // Race: weeks a safe build needs from each starting point (rough, conservative).
@@ -730,6 +741,9 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
   // Hero: today's main run (the one thing to do now). Other runs become rows.
   let hi=dp.run.findIndex(r=>!r.race&&!r.opt);if(hi<0)hi=dp.run.findIndex(r=>!r.race);
   const runRows=dp.run.map((r,j)=>{if(r.race)return`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">${esc(r.n)}<br>${unitF(r.v,u)}</div><p>Planned walk breaks. Start slower than you want to.</p><div class="hgo"><div class="s"><b>Have fun out there</b>log it when you're done</div><button class="go" data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">Log</button></div></div>`;
+    if(r.hard&&!(j===hi&&ranToday&&!rwt)){if(j!==hi)return prow(`${r.n}, ${unitF(r.v,u)}`,esc(r.d),pbtn('Log run',0,'run',r.v));
+      return`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">${esc(r.n)}<br>${unitF(r.v,u)}</div><p>${esc(r.d)}</p><p>Hard means you can say a few words, not a sentence. Easy means you could chat.</p>
+       <div class="hgo"><div class="s"><b>No pace needed</b>go by effort</div><button class="go" data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">Log</button></div></div>`}
     if(r.opt&&j!==hi)return prow(`${r.n}, ${unitF(r.v,u)}`,'Optional, easy',pbtn(ranToday?'Log another':'Log run',0,'run',r.v));
     const mins=u==='min'?r.v:Math.round(r.v*13),pl=rwPlan(stepI,mins);
     if(j===hi&&ranToday&&!rwt)return drow(`${esc(r.n)} done`,`${ranAmt?unitF(ranAmt,u)+' logged today. ':''}Nice work.`,'blue')+`<div class="hlinks"><button class="q" data-act="sub" data-v="alog" data-id="run">Log another run</button></div>`;
