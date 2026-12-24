@@ -340,9 +340,9 @@ const start=id=>{const r=id?rt(id):null;const list=r?(S.warm&&!r.nowarm?KOT:[]).
 const adjust=(e,si)=>{const s=e.sets[si];
   // Finding a weight (setup plans, no history): estimate the weight for the top of the range at the target, from reps + reps left.
   if(e.cal&&s.done&&s.rir!=null&&s.w&&s.r&&s.pw==null){const tr=s.trir??3,inc=e.inc||5,fit=s.r>=e.lo&&s.r<=e.hi&&Math.abs(s.rir-tr)<=1;
-    let nw=Math.round(s.w*(1+(s.r+s.rir+(s.rir>=6?1:0))/30)/(1+(e.hi+tr)/30)/inc)*inc;if(s.rir>tr+1)nw=Math.max(nw,s.w+inc);if(s.rir<tr-1)nw=Math.min(nw,s.w-inc);nw=Math.min(nw,Math.round(s.w*1.5/inc)*inc);if(fit||nw<=0)nw=s.w;
+    let nw=Math.round(s.w*(1+(s.r+s.rir+(s.rir>=6?1:0))/30)/(1+(e.hi+tr)/30)/inc)*inc;if(s.rir>tr+1)nw=Math.max(nw,s.w+inc);if(s.rir>=6)nw=Math.max(nw,Math.round(s.w*1.25/inc)*inc);if(s.rir<tr-1)nw=Math.min(nw,s.w-inc);nw=Math.min(nw,Math.round(s.w*1.5/inc)*inc);if(fit||nw<=0)nw=s.w;
     const later=e.sets.map((x,j)=>j).filter(j=>j>si&&!e.sets[j].done&&(e.sets[j].w==null||e.sets[j].cw));later.forEach(j=>{const x=e.sets[j];x.w=nw;x.r=e.hi;x.cw=1});
-    e.adj=fit?s.w+' lb looks right. That is your working weight.':'Set '+(si+1)+': '+s.r+' reps with '+(s.rir>=6?'6+':s.rir)+' left. '+(later.length?'Try '+nw+' lb next.':'Next time, start at '+nw+' lb.');return}
+    e.calw=fit?null:nw;e.adj=fit?s.w+' lb looks right. That is your working weight.':'Set '+(si+1)+': '+s.r+' reps with '+(s.rir>=6?'6+':s.rir)+' left. '+(later.length?'Try '+nw+' lb next.':'Try '+nw+' lb: tap + Set to do it now, or start there next time.');return}
   if(e.k!=='w'||e.rir==null||!s.done||s.rir==null||!s.w||!s.r||s.pr==null||s.pw==null)return;
   // Compare against the current target (tw/tr if a ramp bump moved it, else the plan).
   const bw=s.tw??s.pw,br=s.tr??s.pr;
@@ -738,7 +738,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
      <p>${r.opt?'Optional and easy. ':''}Run:walk ${rwTxt} · ${pl.n} rounds.</p><p>5 min walk before and after.</p>
      <div class="hgo"><div class="s"><b>Run 4.5–5 mph</b>walk 3–3.5 mph</div><button class="go" data-act="rwgo" data-v="${mins}" data-id="${stepI}">${rwt?'Back':'Start'}</button></div></div>
      <div class="hlinks"><button class="q" data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">${ranToday?'Log another run':'Log run'}</button>${rwWatch(pl).replace('Set it up on Apple Watch','Set up on Apple Watch').replace('class="mute sm" style="min-height:32px"','')}</div>`}).join('');
-  const sameDay=dp.run.length&&dp.lift&&!dp.run[0].opt?`<p class="mute sm" style="margin:8px 0 0">Run first. Lift 3 or more hours later, or keep it to upper body.</p>`:'';
+  const sameDay=dp.run.length&&dp.lift&&!dp.run[0].opt?`<p class="mute sm" style="margin:8px 0 0">${S.plan&&S.plan.goal==='str'?'Lift first, since strength comes first for you. Run 3 or more hours later if you can.':'Run first. Lift 3 or more hours later, or keep it to upper body.'}</p>`:'';
   // This week: one big number, daily run bars (done in pillar blue, planned grey), then lifts / mobility / long run.
   const dayRun=i=>{const d=new Date(m);d.setDate(m.getDate()+i);const kk=dk(d),as=w.as.filter(a=>a.date===kk&&a.k==='run');
     const dv=u==='mi'?as.reduce((t,a)=>t+(a.mi||0),0):as.reduce((t,a)=>t+(a.min||0),0);
@@ -1195,7 +1195,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input,
   else if(a==='undo'){if(undo){const f=undo.f;hideUndo();f();render()}}
   else if(a==='rmex'&&E0){const i=A.cur,x=A.ex.splice(i,1)[0];A.cur=Math.max(0,Math.min(i,A.ex.length-1));tsh=false;save();showUndo('Removed '+short(x.n),()=>{const a=S.active;if(a){a.ex.splice(Math.min(i,a.ex.length),0,x);a.cur=Math.min(i,a.ex.length-1);save()}});render()}
   else if(a==='done'&&E0){const s=E0.sets[+b.dataset.s];s.done=!s.done;logSet(E0,+b.dataset.s);unlock();save();render()}
-  else if(a==='addset'&&E0){const l=E0.sets[E0.sets.length-1]||{w:null,r:null,trir:E0.rir};E0.sets.push({w:l.w,r:l.r,t:l.t,pw:l.pw,pr:l.pr,tw:l.tw,tr:l.tr,rir:null,trir:l.trir,done:false,prev:'—'});save();render()}
+  else if(a==='addset'&&E0){const l=E0.sets[E0.sets.length-1]||{w:null,r:null,trir:E0.rir};const cw=E0.cal&&E0.calw&&l.done;E0.sets.push({w:cw?E0.calw:l.w,r:cw?E0.hi:l.r,cw:cw?1:undefined,t:l.t,pw:l.pw,pr:l.pr,tw:l.tw,tr:l.tr,rir:null,trir:l.trir,done:false,prev:'—'});save();render()}
   else if(a==='rmset'&&E0){const l=E0.sets[E0.sets.length-1];if(l&&l.done&&armed!=='rmset'){armed='rmset';render()}else{armed='';E0.sets.pop();save();render()}}
   else if(a==='rest'){const n=+v;if(!n)restEnd=0;else{restEnd=Math.max(Date.now(),restEnd)+n*1000;restTot=Math.max(restTot,restEnd-Date.now());tick.buzzed=0}tick()}
   else if(a==='rtog'){rc=!rc;render()}
