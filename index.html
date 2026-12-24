@@ -23,6 +23,20 @@ html{min-height:calc(100% + env(safe-area-inset-top))}
 body{min-height:calc(100vh + env(safe-area-inset-top))}
 body{margin:0;background:var(--bg);color:var(--ink);font:calc(var(--u)*16)/1.45 Barlow,system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:calc(190px + env(safe-area-inset-bottom))}
 body[data-kp]{padding-bottom:380px}
+/* Run-walk timer */
+.rwh{align-items:baseline}.rwh h1{margin-bottom:12px}
+.rwp{background:var(--tile);border-radius:24px;padding:24px 16px;text-align:center;display:flex;flex-direction:column;justify-content:center;min-height:max(360px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 320px))}
+.rwp.run{background:var(--blue);color:#000}.rwp.run .rwn,.rwp.run .rwx,.rwp.run .rwe{color:#0b1a3a}.rwp.pz{opacity:.7}
+.rwk{font-size:min(calc(var(--u)*64),18vw);line-height:1}
+.rwl{font-size:min(calc(var(--u)*150),34vw);font-weight:700;line-height:1;margin:8px 0 12px;letter-spacing:-2px}
+.rwn{font-size:min(calc(var(--u)*24),32px);font-weight:600}.rwx{font-size:min(calc(var(--u)*20),28px);color:var(--mute);margin-top:4px;min-height:1.2em}
+.rwbar{height:10px;border-radius:5px;background:rgba(128,128,128,.3);margin:20px 0 8px;overflow:hidden}.rwbar i{display:block;height:100%;background:currentColor}
+.rwe{font-size:min(calc(var(--u)*17),22px);color:var(--mute)}
+.rwhint{margin-top:8px}.rwhint button{min-height:44px;white-space:nowrap}
+.rwc{position:fixed;left:0;right:0;z-index:6;bottom:calc(65px + env(safe-area-inset-bottom));display:flex;gap:12px;padding:12px max(16px,calc(50% - 304px));background:linear-gradient(transparent,var(--bg) 30%)}
+.rwc button{flex:1 1 0;min-height:64px;border-radius:16px;font-size:20px;font-weight:600}.rwc button.p{flex:1.4 1 0}
+.rwch{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.rwch button{padding:0}.rwch button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+body[data-rw]{padding-bottom:calc(170px + env(safe-area-inset-bottom))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--edge);background:var(--tile);cursor:pointer}
 button.p{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
@@ -427,17 +441,40 @@ let rwt=null;try{rwt=JSON.parse(localStorage.getItem('zoor.rwt'))}catch(e){}
 const rwSave=()=>{try{rwt?localStorage.setItem('zoor.rwt',JSON.stringify(rwt)):localStorage.removeItem('zoor.rwt')}catch(e){}};
 // Where the timer is now: segment index, seconds left in it, seconds elapsed.
 const rwAt=()=>{const el=Math.floor(((rwt.paused||Date.now())-rwt.start)/1000);let t=0;for(let i=0;i<rwt.sg.length;i++){t+=rwt.sg[i].s;if(el<t)return{i,left:t-el,el}}return{i:rwt.sg.length,left:0,el}};
+// Timer screen: one big phase panel (blue while running), big controls pinned above the tab bar.
 const vRWT=()=>{const a=rwAt(),sg=rwt.sg[a.i],done=!sg,tot=rwt.sg.reduce((t,x)=>t+x.s,0),nx=rwt.sg[a.i+1],run=sg&&sg.k==='Run',cyc=rwt.sg.slice(0,a.i+1).filter(x=>x.k==='Run').length;
-  return`<h1>Run-walk ${esc(RW[rwt.step])}</h1><div class="tile" style="text-align:center;padding:32px 16px">
-  <div id="rwk" style="font-size:calc(var(--u)*40);font-weight:700;color:${run?'var(--blue)':'var(--ink)'}">${done?'Done':esc(sg.k)}</div>
-  <div id="rwl" class="num" style="font-size:calc(var(--u)*72);font-weight:700;line-height:1.1">${done?'0:00':fmS(a.left)}</div>
-  <p class="mute" id="rwn" style="margin:8px 0 0">${done?'Nice work. Log it below.':(run||sg.k==='Walk'?'Round '+cyc+' of '+rwt.n:'')+(nx?' · next: '+nx.k.toLowerCase()+' '+fmS(nx.s):'')}</p>
-  <div class="rbar" style="margin-top:16px"><i id="rwb" style="width:${Math.min(100,a.el/tot*100)}%"></i></div>
-  <p class="mute sm num" id="rwe" style="margin:8px 0 0">${fmS(Math.min(a.el,tot))} of ${fmS(tot)}</p></div>
-  <p class="mute sm">Run about 4.5–5 mph, walk 3–3.5 mph. Slow down if you can't talk in full sentences. Keep the phone's sound on to hear the beeps.</p>
-  <div class="acts">${done?'':`<button data-act="rwpause">${rwt.paused?'Resume':'Pause'}</button>`}<button class="p" data-act="rwstop">${done?'Log this run':'Finish and log'}</button><button data-act="rwx">${armed==='rwx'?'Tap again to discard':'Discard'}</button></div>`};
-// Beep and re-draw when a segment ends.
-setInterval(()=>{if(!rwt||rwt.paused)return;const a=rwAt();if(a.i!==rwt.last){const first=rwt.last==null;rwt.last=a.i;rwSave();if(!first){beep();try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}}if(cur()==='dash'&&!(sub&&sub.v==='alog'))render();return}
+  const rnd=done?'Nice work. Log it below.':run||sg.k==='Walk'?'Round '+cyc+' of '+rwt.n:sg.k==='Warm-up walk'?'Then '+rwt.n+' round'+(rwt.n===1?'':'s'):'Last part. Easy does it.';
+  return`<div class="hrow rwh"><h1>Run-walk ${esc(RW[rwt.step])}</h1><button class="q dz" data-act="rwx">${armed==='rwx'?'Tap again to discard':'Discard'}</button></div>
+  <div class="rwp${run?' run':''}${rwt.paused?' pz':''}" id="rwp">
+   <div id="rwk" class="rwk disp">${done?'Done':rwt.paused?'Paused':esc(sg.k)}</div>
+   <div id="rwl" class="rwl num">${done?'0:00':fmS(a.left)}</div>
+   <div id="rwn" class="rwn">${rnd}</div>
+   <div id="rwx2" class="rwx">${nx&&!done?'Next: '+esc(nx.k.toLowerCase())+' '+fmS(nx.s):''}</div>
+   <div class="rwbar"><i id="rwb" style="width:${Math.min(100,a.el/tot*100)}%"></i></div>
+   <div class="rwe num" id="rwe">${fmS(Math.min(a.el,tot))} of ${fmS(tot)}</div></div>
+  <div class="hrow rwhint"><span class="mute sm">Run about 4.5–5 mph, walk 3–3.5 mph.</span><button class="q" data-act="rwtest">Test sound</button></div>
+  <div class="rwc">${done?'':`<button data-act="rwpause">${rwt.paused?'Resume':'Pause'}</button>`}<button class="p" data-act="rwstop">${done?'Log this run':'Finish and log'}</button></div>`};
+// Sheet for a run-walk on any day, outside the plan.
+let rwsh=null;
+const rwSheet=()=>{const pl=rwPlan(rwsh.step,rwsh.min),tot=Math.round(pl.sg.reduce((t,x)=>t+x.s,0)/60);
+  return sheet('Run-walk timer',`<p class="mute sm" style="margin:8px 0 0">Any day, on or off your plan. It logs as a run when you finish.</p>
+  <h3 style="margin-top:16px">Run:walk</h3><div class="rwch">${RW.slice(0,6).map((l,i)=>`<button class="${i===rwsh.step?'on':''}" data-act="rwss" data-v="${i}" aria-pressed="${i===rwsh.step}">${l}</button>`).join('')}</div>
+  <div class="stp"><span>Run and walk time</span><div><button data-act="rwsm" data-v="-5" aria-label="5 minutes less" ${rwsh.min>5?'':'disabled'}>−</button><b class="num">${rwsh.min} min</b><button data-act="rwsm" data-v="5" aria-label="5 minutes more" ${rwsh.min<120?'':'disabled'}>+</button></div></div>
+  <p class="mute sm" style="margin:12px 0 0">${pl.n} round${pl.n===1?'':'s'} of ${pl.r} min run, ${pl.w} min walk, with 5 min walks before and after. About ${tot} min in all.</p>
+  <div class="acts"><button class="p" data-act="rwgo" data-v="${rwsh.min}" data-id="${rwsh.step}" style="flex:1;justify-content:center">Start</button></div>`)};
+// Sounds. Rising tones = run, falling = walk, short ticks for the last 3 seconds. A voice says the next part too.
+// iPhone limits: no sound with the ring switch on silent, and none while Zoor is off screen (it catches up when you come back).
+const say=t=>{try{if(!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=1.05;u.volume=1;speechSynthesis.speak(u)}catch(e){}};
+const tone=(f1,f2,t0,d,vol)=>{const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+t0;o.type='square';o.frequency.setValueAtTime(f1,t);if(f2!==f1)o.frequency.linearRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+0.02);g.gain.setValueAtTime(vol,t+d-0.05);g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+d+0.02)};
+const rwSound=k=>{unlock();try{if(!ac)return;if(k==='tick'){tone(1000,1000,0,0.09,0.12);return}
+  const up=k==='Run';[0,0.45,0.9].forEach(t=>{tone(up?660:990,up?990:660,t,0.35,0.2)})}catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}};
+const rwSay=sg=>{if(!sg){say('Done. Nice work.');return}const m=Math.round(sg.s/60);say(sg.k+', '+(sg.s%60?fmS(sg.s):m+' minute'+(m===1?'':'s')))};
+// Beep, speak and re-draw when a segment ends.
+setInterval(()=>{if(!rwt||rwt.paused)return;const a=rwAt();if(a.i!==rwt.last){const first=rwt.last==null;rwt.last=a.i;rwSave();
+    if(!first&&document.visibilityState==='visible'){const sg=rwt.sg[a.i];rwSound(sg&&sg.k==='Run'?'Run':'Walk');setTimeout(()=>rwSay(sg),1400)}if(cur()==='dash'&&!(sub&&sub.v==='alog'))render();return}
+  if(a.left<=3&&a.left>0&&rwt.tk!==a.i+':'+a.left&&rwt.sg[a.i]){rwt.tk=a.i+':'+a.left;if(document.visibilityState==='visible')rwSound('tick')}
   const l=$('#rwl');if(l){const tot=rwt.sg.reduce((t,x)=>t+x.s,0);l.textContent=fmS(a.left);$('#rwb').style.width=Math.min(100,a.el/tot*100)+'%';$('#rwe').textContent=fmS(Math.min(a.el,tot))+' of '+fmS(tot)}},250);
 const EFF={easy:'Easy',steady:'Steady',hard:'Hard'};
 const addD=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
@@ -519,7 +556,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
     return head+raceTile+pain+`<div class="tile"><h3>This week</h3><div class="grid3" style="margin-top:12px">${cell(miF(w.mi),'miles run','var(--blue)')}${cell(lifts,'lifts','var(--coral)')}${cell(w.mob,'min mobility','var(--teal)')}</div>
    <p class="mute sm" style="margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line)">${bw?'Your block starts '+fd(dk(bw.mon))+'. Log the runs you do before then: week 1 starts from them.':S.race?'Turn on a training block in More > Training > Race to get weekly goals.':'Set a race in More > Training > Race to get a training block.'}</p>${strip}</div>
   <h2>Plan and log</h2>${liftCard}
-  <div class="tile"><div class="acts" style="margin:0"><button class="p" data-act="sub" data-v="alog" data-id="run">Log a run</button><button data-act="sub" data-v="alog" data-id="mob">Log mobility</button></div>${logged}</div>`+rank}
+  <div class="tile"><div class="acts" style="margin:0"><button class="p" data-act="sub" data-v="alog" data-id="run">Log a run</button><button data-act="sub" data-v="alog" data-id="mob">Log mobility</button><button data-act="rwfree">Run-walk timer</button></div>${logged}</div>`+rank}
   const u=bw.u,done=u==='mi'?w.mi:w.as.filter(a=>a.k==='run').reduce((t,a)=>t+(a.min||0),0),rn=rwNow(),dp=dayPlan(bw,di);
   const rwTxt=rn.i==null?RW[bw.wk<=6?0:bw.wk<=14?3:6]:rn.up?RW[rn.i+1]+', up a step':RW[rn.i];
   const hd=S.block.half?daysTo(S.block.half):-1,lastHeavy=rd<=10||(hd>=0&&hd<=7);
@@ -556,6 +593,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
   runRows+
   (dp.lift?(lastHeavy?`<div class="tile"><strong>Light lifting only</strong><p class="mute" style="margin:4px 0 0">No heavy legs this close to the race. Upper body or skip.</p></div>`:'')+(liftedToday?'':liftCard)+sameDay:'')+
   (!dp.rest?prow('Mobility, 10 min','Hips, ankles, upper back',pbtn('Log','','mob',10)):prow('Mobility','Log it if you did some',pbtn('Log','','mob',null)))+
+  prow('Run-walk timer','Any day, outside your plan','<button class="ob" data-act="rwfree">Set up</button>')+
   week+
   (logged?`<h2 class="wk">Logged this week</h2><div class="tile" style="padding-top:4px">${logged}</div>`:'')+rank+foot};
 const liftStats=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
@@ -745,7 +783,7 @@ const vMore=()=>{const v=sub&&sub.v;
   msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Import from a spreadsheet','','csv')+mrow('<span style="color:var(--dz)">Start over</span>','','reset'))+
   msec('Zoor',mrow('About','','about'))};
 
-const V={dash:vToday,train:vTrain,workout:vLog,progress:vProgress,more:vMore};
+const V={dash:()=>vToday()+(rwsh&&!rwt?rwSheet():''),train:vTrain,workout:vLog,progress:vProgress,more:vMore};
 const TABS=[['dash','Today'],['train','Train'],['plus',''],['progress','Progress'],['more','More']];
 const cur=()=>{const h=location.hash.slice(1);return V[h]?h:(S.active?'workout':'dash')};
 let hashNav=0;
@@ -785,7 +823,7 @@ const key=v=>{const a=S.active;if(!a||!kp)return;const e=a.ex[a.cur],s=e.sets[kp
 const showUndo=(m,f)=>{clearTimeout(undoT);undo={m,f};undoT=setTimeout(hideUndo,5000);drawUndo()};
 const hideUndo=()=>{clearTimeout(undoT);undo=null;drawUndo()};
 const drawUndo=()=>{const el=$('#ub');if(!el)return;el.hidden=!undo;el.innerHTML=undo?`<span>${esc(undo.m)}</span><button class="q bt" data-act="undo">Undo</button>`:''};
-const render=()=>{const v=cur();document.body.dataset.v=v;charts=[];
+const render=()=>{const v=cur();document.body.dataset.v=v;if(v==='dash'&&rwt&&!(sub&&sub.v==='alog'))document.body.dataset.rw=1;else delete document.body.dataset.rw;charts=[];
   const showDone=done&&S.sum&&v!=='workout';
   $('#nav').hidden=showDone;
   $('#nav').innerHTML=TABS.map(([k,l])=>k==='plus'?`<button class="plus" data-act="plus" aria-label="${S.active?'Resume workout':'Start next workout'}">${icon('plus')}</button>`:`<button class="${k===v||(k==='train'&&v==='workout')?'on':''}" data-act="nav" data-v="${k}">${icon(k)}<span>${l}</span>${k==='train'&&S.active?'<span class="live" aria-label="in progress"></span>':''}</button>`).join('');
@@ -806,10 +844,13 @@ const tick=()=>{const tm=$('#el');if(tm&&S.active){const sec=Math.floor((Date.no
 setInterval(tick,250);
 // iPhone web apps can't vibrate, so the rest timer beeps; the screen stays awake mid-workout so the timer keeps running
 let ac=null,wl=null;
-const unlock=()=>{try{if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state==='suspended')ac.resume()}catch(e){}
+const unlock=()=>{try{if(!ac||ac.state==='closed'){ac=new (window.AudioContext||window.webkitAudioContext)()}if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){}
   try{if(S.active&&!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})},()=>{})}catch(e){}};
 const beep=()=>{try{if(!ac)return;[0,0.25,0.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.setValueAtTime(0.25,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(0.001,ac.currentTime+t+0.2);o.connect(g).connect(ac.destination);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+0.2)})}catch(e){}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&S.active){wl=null;unlock()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;if(S.active){wl=null;unlock()}if(rwt){unlock();rwWake()}});
+// During a run-walk, any touch re-opens sound (iPhone closes it after a reload or another app's audio) and keeps the screen awake.
+const rwWake=()=>{try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})},()=>{})}catch(e){}};
+document.addEventListener('pointerdown',()=>{if(rwt){unlock();rwWake()}},true);
 
 // Spreadsheet import: adds past workouts from a CSV (Hevy, Strong, or the Zoor template).
 // Adds to history only. Never replaces anything. Same date + same title is treated as already there.
@@ -936,7 +977,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   if(!['k','rest','rtog','rset'].includes(a))kp=null;
   const E0=A&&A.ex[A.cur];
   if(a!=='sw')sw=null;
-  if(a==='nav'){esh=null;tsh=false;sub=null;pick=null;done=false;be=null;editMe=false;go(v)}
+  if(a==='nav'){esh=null;tsh=false;rwsh=null;sub=null;pick=null;done=false;be=null;editMe=false;go(v)}
   else if(a==='ptab'){ptab=v;be=null;render()}
   else if(a==='be'){be=v;render();window.scrollTo(0,0)}
   else if(a==='bx'){be=null;render()}
@@ -971,7 +1012,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
   else if(a==='go'){A.cur=+v;save();render();window.scrollTo(0,0)}
   else if(a==='mv'&&E0){const j=A.cur+ +v;if(A.ex[j]){[A.ex[A.cur],A.ex[j]]=[A.ex[j],A.ex[A.cur]];A.cur=j;save();render()}}
   else if(a==='esh'){esh=+v;render()}
-  else if(a==='shx'){esh=null;tsh=false;render()}
+  else if(a==='shx'){esh=null;tsh=false;rwsh=null;render()}
   else if(a==='tsh'){tsh=true;render()}
   else if(a==='undo'){if(undo){const f=undo.f;hideUndo();f();render()}}
   else if(a==='rmex'&&E0){const i=A.cur,x=A.ex.splice(i,1)[0];A.cur=Math.max(0,Math.min(i,A.ex.length-1));tsh=false;save();showUndo('Removed '+short(x.n),()=>{const a=S.active;if(a){a.ex.splice(Math.min(i,a.ex.length),0,x);a.cur=Math.min(i,a.ex.length-1);save()}});render()}
@@ -1001,8 +1042,12 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input'
     if($('#rcb').checked){if(!st||st>=d){$('#rcmsg').textContent='The block has to start before the race.';return}if(h&&(h<=st||h>=d)){$('#rcmsg').textContent='The half has to fall inside the block.';return}S.block={start:dk(monday(pd(st))),half:h||null,long:5}}else delete S.block;
     S.race={n,d};sub=null;save();render()}
   else if(a==='rcdel'){delete S.race;delete S.block;sub=null;save();render()}
-  else if(a==='rwgo'){if(!rwt){const pl=rwPlan(+b.dataset.id,+v);rwt={start:Date.now(),step:pl.step,n:pl.n,sg:pl.sg,last:null};rwSave()}
-    unlock();try{if(!wl&&navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l;l.addEventListener('release',()=>{wl=null})},()=>{})}catch(e){}sub={v:'rwt'};render();window.scrollTo(0,0)}
+  else if(a==='rwgo'){const fresh=!rwt;if(!rwt){const pl=rwPlan(+b.dataset.id,+v);rwt={start:Date.now(),step:pl.step,n:pl.n,sg:pl.sg,last:null};rwSave()}
+    rwsh=null;unlock();rwWake();if(fresh)rwSay(rwt.sg[0]);sub={v:'rwt'};render();window.scrollTo(0,0)}
+  else if(a==='rwfree'){rwsh={step:Math.min(5,(()=>{const n=rwNow();return n.i==null?0:n.i})()),min:20};render()}
+  else if(a==='rwss'&&rwsh){rwsh.step=+v;render()}
+  else if(a==='rwsm'&&rwsh){rwsh.min=Math.max(5,Math.min(120,rwsh.min+ +v));render()}
+  else if(a==='rwtest'){rwSound('Run');setTimeout(()=>say('Sound check. You will hear this at each switch.'),1400)}
   else if(a==='rwpause'&&rwt){if(rwt.paused){rwt.start+=Date.now()-rwt.paused;delete rwt.paused}else rwt.paused=Date.now();rwSave();render()}
   else if(a==='rwstop'&&rwt){const x=rwAt(),min=Math.max(1,Math.round(x.el/60)),st=rwt.step;rwt=null;rwSave();sub={v:'alog',k:'run',pre:{min,rw:st}};render();window.scrollTo(0,0)}
   else if(a==='rwx'&&rwt){if(armed==='rwx'){armed='';rwt=null;rwSave();sub=null;render()}else{armed='rwx';render()}}
