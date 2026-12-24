@@ -101,7 +101,9 @@ button.go{width:88px;height:88px;min-height:88px;flex:none;border-radius:50%;bor
 h2.wk{font:600 calc(var(--u)*15) Barlow,sans-serif;color:var(--mute);margin:32px 0 8px}
 /* workout tab */
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:24px}.week>*{border-radius:22px;padding:8px 0;text-align:center;font-size:calc(var(--u)*14);line-height:1.3;position:relative}.week small{display:block;font-size:calc(var(--u)*11);color:var(--mute)}
-.week button{border:0;background:none;color:inherit;font:inherit;font-size:calc(var(--u)*14);min-height:0;width:100%;margin:0;cursor:pointer}.week button:active{background:var(--tile)}
+.ib{border:0;background:none;color:var(--ink);min-width:44px;min-height:44px;padding:0;display:inline-grid;place-items:center;margin:0}.ib .ic{width:26px;height:26px}.ib:disabled{opacity:.3}.calnav{display:flex;gap:4px}
+.week.cal{row-gap:6px}.week.cal>*{min-height:48px}.week.cal>small{text-align:center;color:var(--mute);font-size:calc(var(--u)*12);padding:0;min-height:0}.week.cal>div,.week.cal>button{padding:12px 0}.calsum{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 16px}
+.week>div,.week>button{display:flex;flex-direction:column;align-items:center;justify-content:center}.week button{padding:8px 0;line-height:1.3;border:0;background:none;color:inherit;font:inherit;line-height:1.3;font-size:calc(var(--u)*14);min-height:0;width:100%;margin:0;cursor:pointer}.week button:active{background:var(--tile)}
 .week .td,.week button.td{background:var(--ink);color:var(--bg);font-weight:600}.week .td small{color:var(--bg)}.week .dots{position:absolute;left:0;right:0;bottom:3px;display:flex;justify-content:center;gap:3px}.week .dots i{width:6px;height:6px;border-radius:50%}
 .clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ex{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.ex:first-of-type{border-top:0}
@@ -615,14 +617,16 @@ const liftStats=()=>{const wk=weekHist(),rot=S.routines.filter(r=>r.rot);
    <div class="tile"><h3>Time</h3><span class="mute sm">Last 7 workouts</span>${chart(48,sparkBars(last7.map(h=>h.min||0),'var(--coral)'))}<div class="tl"><b class="num">${last7.length?last7[last7.length-1].min:0}</b> <span class="mute">min last time</span></div></div>
   </div>`};
 
-const vTrain=()=>{if(sub&&sub.v==='history')return vHist();if(sub&&sub.v==='routine'&&rt(sub.id))return vRoutine(rt(sub.id));if(sub&&sub.v==='edit'&&rt(sub.id))return pick?vPick():vEdit(rt(sub.id));
-  const m=monday(new Date()),td=today(),nx=next(),dd={},fl=(k,c)=>{(dd[k]=dd[k]||{})[c]=1};
-  S.hist.forEach(h=>fl(h.date,isMobW(h)?'M':'L'));(S.acts||[]).forEach(a=>fl(a.date,a.k==='mob'?'M':'R'));
-  const PC={L:['coral','lift'],R:['blue','run'],M:['teal','mobility']};
-  return`<div class="hrow" style="margin-bottom:16px"><h1 style="margin:0">Train</h1><button class="q" data-act="sub" data-v="history">History</button></div><div class="week">${['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);const k=dk(d),f=dd[k],ps=f?'LRM'.split('').filter(x=>f[x]):[],c=`${k===td?'td':''}${ps.length?' dn':''}`,in_=`<small>${l}</small>${d.getDate()}${ps.length?'<span class="dots">'+ps.map(x=>`<i style="background:var(--${PC[x][0]})"></i>`).join('')+'</span>':''}`;
-    return ps.length?`<button class="${c}" data-act="sub" data-v="history" data-id="${k}" aria-label="${d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}, ${ps.map(x=>PC[x][1]).join(' and ')} logged. Open in history">${in_}</button>`:`<div class="${c}">${in_}</div>`}).join('')}</div>
+// Logged days: one dot per pillar (Lift coral, Run blue, Mobility teal). Shared by the week strip and the month calendar.
+const PC={L:['coral','lift'],R:['blue','run'],M:['teal','mobility']};
+const dayMarks=()=>{const dd={},fl=(k,c)=>{(dd[k]=dd[k]||{})[c]=1};S.hist.forEach(h=>fl(h.date,isMobW(h)?'M':'L'));(S.acts||[]).forEach(a=>fl(a.date,a.k==='mob'?'M':'R'));return dd};
+const dayCell=(d,dd,top,from)=>{const k=dk(d),f=dd[k],ps=f?'LRM'.split('').filter(x=>f[x]):[],c=`${k===today()?'td':''}${ps.length?' dn':''}`,in_=`${top}${d.getDate()}${ps.length?'<span class="dots">'+ps.map(x=>`<i style="background:var(--${PC[x][0]})"></i>`).join('')+'</span>':''}`;
+  return ps.length?`<button class="${c}" data-act="sub" data-v="history" data-id="${k}"${from?` data-from="${from}"`:''} aria-label="${d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}, ${ps.map(x=>PC[x][1]).join(' and ')} logged">${in_}</button>`:`<div class="${c}">${in_}</div>`};
+const vTrain=()=>{if(sub&&sub.v==='cal')return vCal();if(sub&&sub.v==='history')return vHist();if(sub&&sub.v==='routine'&&rt(sub.id))return vRoutine(rt(sub.id));if(sub&&sub.v==='edit'&&rt(sub.id))return pick?vPick():vEdit(rt(sub.id));
+  const m=monday(new Date()),nx=next(),dd=dayMarks();
+  return`<div class="hrow" style="margin-bottom:16px"><h1 style="margin:0">Train</h1><button class="ib" data-act="sub" data-v="cal" aria-label="Calendar">${icon('dash')}</button></div><div class="week">${['M','T','W','T','F','S','S'].map((l,i)=>{const d=new Date(m);d.setDate(m.getDate()+i);return dayCell(d,dd,`<small>${l}</small>`)}).join('')}</div>
   ${resumeTile()}${nx&&!S.active?'<h2 style="margin-top:0">Next up</h2>'+rCard(nx,'About '+estMin(nx.ex,S.warm&&!nx.nowarm)+' min'):''}
-  <div class="hrow"><h2>Routines</h2><button class="q" data-act="newr">New routine</button></div>${S.routines.map(r=>rCard(r,r.rot?'':'Not in rotation')).join('')}
+  <div class="hrow" style="align-items:flex-end"><h2>Routines</h2><button class="ib" style="margin-bottom:8px" data-act="newr" aria-label="New routine">${icon('plus')}</button></div>${S.routines.map(r=>rCard(r,r.rot?'':'Not in rotation')).join('')}
   <h2>Other</h2><div class="tile" style="padding:0 16px"><ul class="list"><li style="padding:0"><button class="rowb" data-act="empty"><span>Empty workout<br><span class="mute sm">Start from nothing</span></span><span class="mute">${icon('right')}</span></button></li></ul></div>`};
 
 const vRoutine=r=>{const warm=S.warm&&!r.nowarm,gs={};r.ex.forEach(e=>{const g=groupOf(e.n);gs[g]=gs[g]||{n:0,s:0};gs[g].n++;gs[g].s+=e.s.length});
@@ -769,7 +773,17 @@ const vProgress=()=>ptab==='ch'?vCharts()+(S.hist.length?liftStats():''):vLevels
 const monthOf=d=>new Date(d+'T12:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
 const hRow=(h,open)=>`<li class="hl"><details${open?' open':''}><summary><span><strong>${open?`<i class="adot" style="background:var(--${isMobW(h)?'teal':'coral'})"></i>`:''}${esc(h.title)}</strong><br><span class="mute sm num">${fd(h.date)} · ${h.min?h.min+' min · ':''}${hsets(h)} set${hsets(h)===1?'':'s'} · ${Math.round(hvol(h)).toLocaleString()} lb</span></span>${icon('right').replace('class="ic"','class="ic dchev"')}</summary><ul class="list sub">`+h.ex.map(e=>`<li><span>${esc(e.n)}</span><span class="num mute">${e.s.map(fmt).join(', ')}</span></li>`).join('')+`</ul></details></li>`;
 const aRow=(a,dot)=>`<li style="align-items:center"><span>${dot?`<i class="adot" style="background:var(--${a.k==='mob'?'teal':'blue'})"></i>`:''}${esc(actLine(a))}<br><span class="mute sm num">${fd(a.date)}${a.note?' · '+esc(a.note):''}</span></span><button data-act="adel" data-v="${esc(a.id)}" style="padding:0 12px">${armed==='adel'+a.id?'Tap again':icon('x')}</button></li>`;
-const hback=()=>`<button class="back" data-act="sub">${icon('back')}${cur()==='train'?'Train':'More'}</button>`;
+const hback=()=>sub&&sub.from==='cal'?`<button class="back" data-act="sub" data-v="cal" data-id="${esc(sub.m||'')}">${icon('back')}Calendar</button>`:`<button class="back" data-act="sub">${icon('back')}${cur()==='train'?'Train':'More'}</button>`;
+// Month calendar (Train > calendar icon). sub.id = 'YYYY-MM', default this month. Logged days open the day screen.
+const vCal=()=>{const t=new Date(),ym=sub.id||dk(t).slice(0,7),y=+ym.slice(0,4),mo=+ym.slice(5,7)-1,first=new Date(y,mo,1,12),dd=dayMarks();
+  const shift=x=>{const d=new Date(y,mo+x,1,12);return dk(d).slice(0,7)},lead=(first.getDay()+6)%7,len=new Date(y,mo+1,0).getDate(),cur_=ym===dk(t).slice(0,7);
+  const cells=Array.from({length:lead},()=>'<div></div>').concat(Array.from({length:len},(_,i)=>dayCell(new Date(y,mo,i+1,12),dd,'','cal'))).join('');
+  const nL=S.hist.filter(h=>h.date.startsWith(ym)&&!isMobW(h)).length,as=(S.acts||[]).filter(a=>a.date.startsWith(ym)),nR=as.filter(a=>a.k!=='mob').length,nM=as.filter(a=>a.k==='mob').length+S.hist.filter(h=>h.date.startsWith(ym)&&isMobW(h)).length;
+  const sum=[[nL,'lift','coral'],[nR,'run','blue'],[nM,'mobility','teal']].map(([n,l,c])=>`<span><i class="adot" style="background:var(--${c})"></i>${n} ${l}${n===1||l==='mobility'?'':'s'}</span>`).join('');
+  return`<button class="back" data-act="sub">${icon('back')}Train</button><div class="hrow"><h1 style="margin:0">${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h1><span class="calnav"><button class="ib" data-act="sub" data-v="cal" data-id="${shift(-1)}" aria-label="Previous month">${icon('back')}</button><button class="ib" data-act="sub" data-v="cal" data-id="${shift(1)}" aria-label="Next month"${cur_?' disabled':''}>${icon('right')}</button></span></div>
+  <div class="week cal" style="margin:16px 0 8px">${['M','T','W','T','F','S','S'].map(l=>`<small>${l}</small>`).join('')}${cells}</div>
+  <p class="mute sm calsum">${sum}</p>
+  <div class="tile" style="padding:0 16px"><ul class="list"><li style="padding:0"><button class="rowb" data-act="sub" data-v="history" data-from="cal"><span>All history</span><span class="mute">${icon('right')}</span></button></li></ul></div>`};
 // One day, opened from the Train week strip: that day's workouts (opened) and runs or mobility.
 const vDay=day=>{const hs=S.hist.filter(h=>h.date===day),as=(S.acts||[]).filter(a=>a.date===day),d=new Date(day+'T12:00');
   return hback()+`<span class="mute">${d.toLocaleDateString(undefined,{weekday:'long'})}</span><h1 style="margin-top:0">${d.toLocaleDateString(undefined,{month:'long',day:'numeric'})}</h1>`+
@@ -1005,7 +1019,7 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input,
   else if(a==='sw'){if(!sw){sw=Date.now();b.textContent='Stop'}else{$('#bv').value=Math.round((Date.now()-sw)/1000);sw=null;b.textContent='Start stopwatch';$('#swt').textContent=''}}
   else if(a==='bsave'){const x=$('#bv').value.trim(),n=+x;if(x===''||isNaN(n)||n<0||(be==='sit'&&n>10)){$('#bmsg').textContent='Enter a number first.';return}S.bm=S.bm||{};(S.bm[be]=S.bm[be]||[]).push({d:today(),v:Math.round(n*10)/10});be=null;save();render()}
   else if(a==='plus'){pick=null;done=false;if(A)go('workout');else{const n=next();sub=n?{v:'routine',id:n.id}:null;go('train')}}
-  else if(a==='sub'){esh=null;pick=null;sub=v?{v,id:b.dataset.id,k:b.dataset.id}:null;
+  else if(a==='sub'){esh=null;pick=null;const pm=sub&&sub.v==='cal'?(sub.id||''):sub&&sub.m;sub=v?{v,id:b.dataset.id,k:b.dataset.id}:null;if(sub&&b.dataset.from){sub.from=b.dataset.from;sub.m=pm}
     if(v==='alog'&&b.dataset.pre){const x=+b.dataset.pre,bw=blockWeek();sub.pre=b.dataset.id==='mob'||(bw&&bw.u==='min')?{min:x}:{mi:x}}
     const g=b.dataset.go||(v==='routine'?'train':null);if(g&&cur()!==g)go(g);else{render();window.scrollTo(0,0)}}
   else if(a==='start')start(v);
@@ -1098,7 +1112,7 @@ document.addEventListener('change',ev=>{const t=ev.target,R=sub&&rt(sub.id);
 window.addEventListener('hashchange',()=>{hashNav=0;render()});
 // Screen history: each sub-screen gets its own history entry (same URL), so the iPhone edge swipe and in-app back links both work.
 const nsnap=()=>JSON.stringify({sub,pick,be,editMe});
-const ndepth=()=>(sub?(sub.v==='edit'?2:1):0)+(pick?1:0)+(be?1:0)+(editMe?1:0);
+const ndepth=()=>(sub?(sub.v==='edit'||sub.from==='cal'?2:1):0)+(pick?1:0)+(be?1:0)+(editMe?1:0);
 let nb=null,skipPop=0;
 window.addEventListener('click',()=>{nb={s:nsnap(),d:ndepth(),h:location.hash}},true);
 document.addEventListener('click',()=>{if(!nb)return;const b=nb;nb=null;const s=nsnap();if(s===b.s)return;const d=ndepth(),hs=history.state||{},pd=hs.pd||0,st=x=>({nav:JSON.parse(s),d,pd:x});

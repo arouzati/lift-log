@@ -66,7 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-24 as liftlog-v34, no data change (Amir said "update"): Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
+Branch claude/project-thread-nvq0tz, liftlog-v35, no data change, NOT published: Train header "History" text becomes a calendar icon that opens a month calendar (vCal, sub {v:"cal",id:"YYYY-MM"}): same pillar dots, logged days open the day screen (back says Calendar), arrows for earlier months (next disabled at this month), month totals line, "All history" row. "New routine" text becomes a + icon. Week strip cells fixed so days with dots line up with plain days.
+
+Before that: published 2026-12-24 as liftlog-v34, no data change (Amir said "update"): Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
 
 Before that: published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
 
