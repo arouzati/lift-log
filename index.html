@@ -605,13 +605,15 @@ const dayPlan=(bw,i)=>S.plan&&!bw.isRace?planDay(bw,i):dayPlan0(bw,i);
 const raceNeed=a=>(({full:{none:42,'20':30,reg:a.mi>=15?18:26},half:{none:24,'20':16,reg:a.mi>=10?10:14}})[a.race]||{})[a.run];
 const raceWks=a=>a.rd?Math.floor((pd(a.rd)-pd(today()))/(7*864e5)):null;
 const RACEN={'5k':'5K','10k':'10K',half:'Half marathon',full:'Marathon'};
-const applyPlan=a=>{const mon=monday(new Date());
+const applyPlan=a=>{const mon=monday(new Date());if(a.rdl==='1')a={...a,rd:''};
   S.plan={goal:a.goal,lift:a.lift,run:a.run,mi:a.mi,days:[...a.days].sort((x,y)=>x-y),long:a.long,gear:a.gear,race:a.race,rd:a.rd||null,health:a.health,start:dk(mon),made:today()};
   delete S.race;delete S.block;const wks=raceWks(a);
   if(a.race!=='none'&&a.rd&&wks>=0){S.race={n:RACEN[a.race],d:a.rd};
     if((a.race==='full'||a.race==='half')&&wks>=Math.max(2,raceNeed(a))){const end=a.race==='full'?pd(a.rd):addD(pd(a.rd),18*7),st=addD(monday(end),-41*7),s0=st>mon?st:mon;
       S.block={start:dk(s0),half:a.race==='half'?a.rd:null,long:5,plan:1};if(a.race==='half'){S.block.end=dk(end);S.block.stop=a.rd}}}};
-const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',race:'none',rd:'',health:'ok'});
+const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',race:'none',rd:'',rdl:'0',health:'ok'});
+// Weekly miles as tap ranges, so nobody leaves setup to look it up.
+const MIB=[[3,'Under 5'],[8,'5–10'],[15,'10–20'],[25,'20+']],miTxt=m=>((MIB.find(x=>x[0]===+m)||[0,m])[1])+' miles a week';
 let ob={step:0,a:obDef(),msg:''};
 const obChoice=(k,v,t,s)=>`<button class="obo${ob.a[k]===v?' on':''}" data-act="obset" data-v="${k}" data-id="${v}" aria-pressed="${ob.a[k]===v}"><b>${t}</b>${s?`<span>${s}</span>`:''}</button>`;
 const obChip=(k,v,l)=>`<button class="obc${String(ob.a[k])===String(v)?' on':''}" data-act="obset" data-v="${k}" data-id="${v}" aria-pressed="${String(ob.a[k])===String(v)}">${l}</button>`;
@@ -619,7 +621,7 @@ const spTxt=sp=>{const x=[];if(sp.l)x.push(sp.l+' lift'+(sp.l>1?'s':''));if(sp.r
 const raceNote=a=>{if(a.race==='none'||!a.rd)return'';const w=raceWks(a);if(w<0)return'<p class="obn">That date has passed. Pick a date ahead.</p>';
   if(a.race==='5k'||a.race==='10k')return`<p class="obn">Zoor counts down to it. ${RACEN[a.race]} training blocks are coming. For now you get steady base weeks that suit it.</p>`;
   if(w<2)return'<p class="obn">That is very soon. Zoor will plan easy weeks and count down. Go by feel on the day.</p>';
-  const need=raceNeed(a),from=a.run==='none'?'no running':a.run==='20'?'20-minute runs':a.mi+' miles a week',nm=a.race==='full'?'marathon':'half marathon';
+  const need=raceNeed(a),from=a.run==='none'?'no running':a.run==='20'?'20-minute runs':miTxt(a.mi),nm=a.race==='full'?'marathon':'half marathon';
   return w<need?`<p class="obn">${w} weeks is short for a ${nm} from ${from}. Zoor will build only as far as is safe, about 10% a week, and aim for a run-walk finish. A later race gives you more room.</p>`:`<p class="obn">${w} weeks. Enough time for a steady build.</p>`};
 const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
   const top=st>0&&st<6?`<div class="hrow obt"><button class="back" data-act="obback">${icon('back')}Back</button><span class="mute">${st} of 5</span></div><div class="obp" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`:'';
@@ -630,13 +632,13 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
   if(st===1)return top+`<h1>What are you training for?</h1>`+Object.entries(GOALS).map(([k,[t,s]])=>obChoice('goal',k,t,s)).join('')+foot('Continue');
   if(st===2)return top+`<h1>Where are you starting?</h1><h2>Lifting</h2><div class="obcs">${obChip('lift','new','New to it')}${obChip('lift','some','Some, under a year')}${obChip('lift','yr','A year or more')}</div>
     <h2>Running</h2><div class="obcs">${obChip('run','none','Not yet')}${obChip('run','20','Can run 20 min')}${obChip('run','reg','I run most weeks')}</div>
-    ${a.run==='reg'?`<div class="tile"><div class="stp" style="margin-top:0"><span>Miles a week, lately</span><div><button data-act="obmi" data-v="-1" aria-label="1 mile less">−</button><b class="num">${a.mi}</b><button data-act="obmi" data-v="1" aria-label="1 mile more">+</button></div></div><p class="mute sm" style="margin:8px 0 0">A rough number is fine. Your first week starts a little below it, and your logged runs replace it.</p></div>`:''}`+foot('Continue');
+    ${a.run==='reg'?`<h2>Miles a week, lately</h2><div class="obcs">${MIB.map(([v,l])=>obChip('mi',v,l)).join('')}</div><p class="mute sm" style="margin:0">Your best guess. Your logged runs take over from week 2.</p>`:''}`+foot('Continue');
   if(st===3)return top+`<h1>Which days can you train?</h1><div class="obd">${DN.map((d,i)=>`<button class="${a.days.includes(i)?'on':''}" data-act="obday" data-v="${i}" aria-pressed="${a.days.includes(i)}" aria-label="${d}">${d[0]}</button>`).join('')}</div>
     <p class="mute" style="margin:4px 0 0">${a.days.length} day${a.days.length===1?'':'s'}${a.days.length>=2?': '+spTxt(sp)+(a.days.length>6?' One day stays a rest day.':''):'. Pick at least 2.'}</p>${msg}
     ${sp.r>1?`<h2>Long run on</h2><div class="obcs">${obChip('long',5,'Saturday')}${obChip('long',6,'Sunday')}</div>${a.days.includes(a.long)?'':`<p class="mute sm" style="margin:0">Not one of your days, so it goes on ${DN[[...a.days].sort((x,y)=>x-y).pop()]||'your last day'}.</p>`}`:''}
     ${sp.l?`<h2>Where do you lift?</h2><div class="obcs">${obChip('gear','gym','Full gym')}${obChip('gear','db','Dumbbells at home')}${obChip('gear','bw','No equipment')}</div>`:''}`+foot('Continue');
   if(st===4)return top+`<h1>Training for a race?</h1><div class="obcs">${obChip('race','none','Not yet')}${obChip('race','5k','5K')}${obChip('race','10k','10K')}${obChip('race','half','Half')}${obChip('race','full','Marathon')}</div>
-    ${a.race!=='none'?`<label class="field"><span>Race date</span><input type="date" id="obrd" value="${esc(a.rd)}" min="${today()}"></label>${raceNote(a)}`:''}${msg}`+foot('Continue');
+    ${a.race!=='none'?`<h2>Race date</h2><div class="obcs">${obChip('rdl','0','I know it')}${obChip('rdl','1','Not sure yet')}</div>${a.rdl==='1'?'<p class="obn">Fine. Zoor starts your base weeks now. Add the date in More > Race when you have it, and the plan builds toward it.</p>':`<label class="field"><span>Date</span><input type="date" id="obrd" value="${esc(a.rd)}" min="${today()}"></label>${raceNote(a)}`}`:''}${msg}`+foot('Continue');
   if(st===5)return top+`<h1>Anything we should go easy on?</h1>${obChoice('health','ok',"No, I'm good to go")}${obChoice('health','pain','Pain in a joint right now','Knee, hip, back, shoulder or ankle.')}${obChoice('health','doc','A doctor told me to limit exercise','Or a heart, chest or dizziness issue.')}
     ${a.health==='doc'?'<p class="obn">Please check with your doctor before you start. You can still build the plan and show it to them.</p>':a.health==='pain'?'<p class="obn">Zoor will start you lighter, with run-walk and an extra mobility session. If it hurts, stop and see a doctor or physio.</p>':''}
     <p class="mute sm">Zoor is a training app, not medical advice.</p>`+foot('Build my plan');
@@ -646,7 +648,7 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
     dp.run.forEach(r=>it.push(dotI('var(--blue)')+' '+r.n+' · '+unitF(r.v,bw.u)));if(dp.lift)it.push(dotI('var(--coral)')+' Full body '+'ABC'[li++%(pSplit().l>=3?3:2)]);if(dp.mob)it.push(dotI('var(--teal)')+' Mobility · 20 min');
     return`<li><span>${d}</span><span style="text-align:right">${it.join('<br>')}</span></li>`}).join('');
   const goalT={both:'Your hybrid plan',str:'Your strength plan',run:'Your running plan',fit:'Your fitness plan'}[a.goal];
-  const sum=[GOALS[a.goal][0],a.days.length+' days',sp.l?{gym:'full gym',db:'dumbbells',bw:'no equipment'}[a.gear]:'',S.race?S.race.n.toLowerCase()+' '+fd(S.race.d):''].filter(Boolean).join(' · ');
+  const sum=[GOALS[a.goal][0],a.days.length+' days',sp.l?{gym:'full gym',db:'dumbbells',bw:'no equipment'}[a.gear]:'',S.race?S.race.n.toLowerCase()+' '+fd(S.race.d):a.race!=='none'?RACEN[a.race].toLowerCase()+', date later':''].filter(Boolean).join(' · ');
   const html=top.replace('5 of 5','Your plan')+`<h1>${goalT}</h1><p class="mute" style="margin:-8px 0 16px">${esc(sum)}</p>
    <div class="tile"><span class="mute sm">Week 1 · calibration</span><ul class="list" style="margin-top:4px">${rows}</ul><p class="mute sm" style="margin:8px 0 0">Plus 10 minutes of mobility after each session.</p></div>
    <div class="tile"><h3>How calibration works</h3><p class="mute" style="margin:4px 0 0">No weights are set for you. ${sp.l?'Your first two lifts find your working weights, set by set. ':''}${sp.r?'Your first runs set your level'+(a.run==='none'?', starting with run-walk 1:1':'')+'. ':''} After two weeks Zoor shows what it learned and builds week 3 from it.</p></div>`+foot('Start week 1','obgo');
@@ -676,7 +678,7 @@ const vALog=()=>{const k=sub.k||'run',mob=k==='mob',run=k==='run',rn=rwNow(),pre
   <div class="acts"><button class="p" data-act="asave">Save</button><span class="mute" id="amsg"></span></div></div>`};
 const nextMon=()=>dk(addD(monday(new Date()),7));
 const vRace=()=>`<button class="back" data-act="sub">${icon('back')}More</button><h1>Your race</h1><div class="tile"><p class="mute" style="margin:0">Today counts down to it.</p>
-  <label class="field"><span>Race name</span><input id="rcn" maxlength="40" value="${esc(S.race?S.race.n:'')}" placeholder="e.g. Chicago Marathon"></label>
+  <label class="field"><span>Race name</span><input id="rcn" maxlength="40" value="${esc(S.race?S.race.n:S.plan&&RACEN[S.plan.race]||'')}" placeholder="e.g. Chicago Marathon"></label>
   <label class="field"><span>Race date</span><input type="date" id="rcd" value="${S.race?S.race.d:''}"></label>
   <label class="tg" style="margin-top:12px"><input type="checkbox" switch id="rcb" ${S.block||!S.race?'checked':''}> Plan a marathon training block</label>
   <label class="field"><span>Block starts (a Monday)</span><input type="date" id="rcs" value="${S.block?S.block.start:nextMon()}"></label>
@@ -1222,12 +1224,11 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input,
   else if(a==='rwstop'&&rwt){const x=rwAt(),min=Math.max(1,Math.round(x.el/60)),st=rwt.step;rwt=null;rwSave();sub={v:'alog',k:'run',pre:{min,rw:st}};render();window.scrollTo(0,0)}
   else if(a==='rwx'&&rwt){if(armed==='rwx'){armed='';rwt=null;rwSave();sub=null;render()}else{armed='rwx';render()}}
   else if(a==='chkok'&&S.plan){S.plan.chk=today();sub=null;save();render();window.scrollTo(0,0)}
-  else if(a==='obset'){const id=b.dataset.id;ob.a[v]=v==='long'?+id:id;ob.msg='';if(v==='race'&&id!=='none'&&!ob.a.rd){const wk=Math.max(raceNeed(ob.a)||0,{full:26,half:16}[id]||12),d=addD(new Date(),wk*7);d.setDate(d.getDate()+((7-d.getDay())%7));ob.a.rd=dk(d)}render()}
+  else if(a==='obset'){const id=b.dataset.id;ob.a[v]=v==='long'||v==='mi'?+id:id;ob.msg='';if(v==='race'&&id!=='none'&&!ob.a.rd){const wk=Math.max(raceNeed(ob.a)||0,{full:26,half:16}[id]||12),d=addD(new Date(),wk*7);d.setDate(d.getDate()+((7-d.getDay())%7));ob.a.rd=dk(d)}render()}
   else if(a==='obday'){const i=+v,ds=ob.a.days;ob.a.days=ds.includes(i)?ds.filter(x=>x!==i):[...ds,i].sort((x,y)=>x-y);ob.msg='';render()}
-  else if(a==='obmi'){ob.a.mi=Math.max(1,Math.min(80,ob.a.mi+ +v));render()}
   else if(a==='obback'){ob.step=Math.max(0,ob.step-1);ob.msg='';render();window.scrollTo(0,0)}
   else if(a==='obnext'){if(ob.step===3&&ob.a.days.length<2){ob.msg='Pick at least 2 days.';render();return}
-    if(ob.step===4&&ob.a.race!=='none'&&!(ob.a.rd&&ob.a.rd>=today())){ob.msg='Pick the race date, or choose Not yet.';render();return}
+    if(ob.step===4&&ob.a.race!=='none'&&ob.a.rdl!=='1'&&!(ob.a.rd&&ob.a.rd>=today())){ob.msg='Pick the race date, or choose Not sure yet.';render();return}
     ob.step++;ob.msg='';render();window.scrollTo(0,0)}
   else if(a==='obgo'){applyPlan(ob.a);S.routines=genRoutines(ob.a);S.warm=false;delete S.onb;ob={step:0,a:obDef(),msg:''};sub=null;save();go('dash')}
   else if(a==='obk'){delete S.onb;save();sub={v:'restore'};go('more')}
