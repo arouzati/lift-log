@@ -66,6 +66,8 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
+Branch claude/project-thread-nvq0tz, liftlog-v34, no data change, NOT published: Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
+
 Empty. Published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
 
 1. Run-walk timer redo. Big phase panel (blue while running), timer up to 150 px, round and next part in large text, Pause and Finish pinned above the tab bar, Discard top right (two taps). Sounds: rising tones for run, falling for walk, ticks for the last 3 seconds, a voice says the next part; sound re-opens on any touch and on return to the app (it was dead after a reload or app switch); Test sound button. Run-walk timer on any day: Today > Run-walk timer > pick 1:1 to 8:1 and minutes.

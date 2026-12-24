@@ -95,6 +95,7 @@ button.go{width:88px;height:88px;min-height:88px;flex:none;border-radius:50%;bor
 .wbars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end;height:88px;margin-top:12px}.wbars div{text-align:center;font-size:calc(var(--u)*12);color:var(--mute)}.wbars div.td{color:var(--ink);font-weight:600}
 .wbars i{display:block;border-radius:4px;margin-bottom:4px;min-height:2px;background:#4a4740}.wbars i.d{background:var(--blue)}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;border-top:1px solid var(--line);margin-top:24px;padding-top:16px}.trio b{font:italic 800 calc(var(--u)*30) 'Barlow Condensed',Barlow,sans-serif}.trio small{color:var(--mute)}.trio p{margin:0;color:var(--mute);font-size:calc(var(--u)*13)}
+.drow .dck{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;color:#000}.drow .dck .ic{width:20px;height:20px}
 .prow .ob{flex:none;border-radius:24px;border-color:var(--mute);background:none;padding:0 24px;white-space:nowrap}
 .rfoot{display:flex;justify-content:space-between;width:100%;border:0;background:none;padding:0;color:var(--mute);font-size:calc(var(--u)*14);margin-top:24px}.rfoot b{color:var(--ink)}
 h2.wk{font:600 calc(var(--u)*15) Barlow,sans-serif;color:var(--mute);margin:32px 0 8px}
@@ -430,14 +431,14 @@ const RWM=[[1,1],[2,1],[3,1],[4,1],[5,1],[8,1],[12,1]];
 const rwPlan=(step,mins)=>{const[r,w]=RWM[step],n=Math.max(1,Math.round(mins/(r+w))),sg=[{k:'Warm-up walk',s:300}];
   for(let i=0;i<n;i++){sg.push({k:'Run',s:r*60});sg.push({k:'Walk',s:w*60})}sg.push({k:'Cool-down walk',s:300});return{step,n,r,w,sg}};
 const fmS=sec=>Math.floor(sec/60)+':'+pad(sec%60);
-const rwWatch=pl=>`<details style="margin-top:8px"><summary class="mute sm" style="min-height:32px">Set it up on Apple Watch</summary><ol class="mute sm" style="margin:4px 0 0;padding-left:20px">
+const rwWatch=pl=>`<details style="margin-top:8px"><summary class="mute sm" style="min-height:32px">Set it up on Apple Watch</summary><ol style="margin:4px 0 0;padding-left:20px;color:var(--ink);line-height:1.5">
   <li>Open Workout on the watch and turn the Digital Crown to Indoor Run (or Outdoor Run).</li>
   <li>Tap the Goals button, tap Custom, then tap Add.</li>
   <li>Warmup: Time, 5:00.</li>
   <li>Add Work: Time, ${fmS(pl.r*60)}. Add Recovery: Time, ${fmS(pl.w*60)}. Set repeats to ${pl.n} if offered, or add the pair again.</li>
   <li>Cooldown: Time, 5:00.</li>
   <li>Name it "Run-walk ${RW[pl.step]}" and tap Create Workout.</li></ol>
-  <p class="mute sm" style="margin:8px 0 0">The watch taps you at each switch. Make a new one when you move up a step.</p></details>`;
+  <p style="margin:8px 0 0;color:var(--ink)">The watch taps you at each switch. Make a new one when you move up a step.</p></details>`;
 let rwt=null;try{rwt=JSON.parse(localStorage.getItem('zoor.rwt'))}catch(e){}
 const rwSave=()=>{try{rwt?localStorage.setItem('zoor.rwt',JSON.stringify(rwt)):localStorage.removeItem('zoor.rwt')}catch(e){}};
 // Where the timer is now: segment index, seconds left in it, seconds elapsed.
@@ -561,9 +562,11 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
   const u=bw.u,done=u==='mi'?w.mi:w.as.filter(a=>a.k==='run').reduce((t,a)=>t+(a.min||0),0),rn=rwNow(),dp=dayPlan(bw,di);
   const rwTxt=rn.i==null?RW[bw.wk<=6?0:bw.wk<=14?3:6]:rn.up?RW[rn.i+1]+', up a step':RW[rn.i];
   const hd=S.block.half?daysTo(S.block.half):-1,lastHeavy=rd<=10||(hd>=0&&hd<=7);
-  const ranToday=w.as.some(a=>a.date===td&&a.k!=='mob'),liftedToday=w.ws.some(h=>h.date===td&&!isMobW(h));
+  const ranToday=w.as.some(a=>a.date===td&&a.k!=='mob'),mobToday=w.as.some(a=>a.date===td&&a.k==='mob'),liftedToday=w.ws.some(h=>h.date===td&&!isMobW(h));
   const prow=(t,s,btn)=>`<div class="tile prow"><div class="hrow"><div style="min-width:0"><strong>${t}</strong><br><span class="mute sm">${s}</span></div>${btn}</div></div>`;
   const pbtn=(lab,p,id,pre)=>`<button class="ob" data-act="sub" data-v="alog" data-id="${id}"${pre!=null?` data-pre="${pre}"`:''}>${lab}</button>`;
+  const ranAmt=w.as.filter(a=>a.date===td&&a.k!=='mob').reduce((t,a)=>t+((u==='mi'?a.mi:a.min)||0),0);
+  const drow=(t,s,c)=>`<div class="tile prow drow"><div class="hrow"><div style="min-width:0"><strong>${t}</strong><br><span class="mute sm">${s}</span></div><span class="dck" style="background:var(--${c})">${icon('check')}</span></div></div>`;
   const stepI=rn.i==null?(bw.wk<=6?0:bw.wk<=14?3:6):rn.up?rn.i+1:rn.i;
   const tri=`<svg class="tri" viewBox="0 0 100 90" aria-hidden="true"><path d="M50 2 98 88H2Z" fill="#f6eedc"/></svg>`;
   const k=`${esc(bw.phase)} · week ${bw.wk} of 42${ranToday?' · run logged':''}`;
@@ -572,6 +575,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
   const runRows=dp.run.map((r,j)=>{if(r.race)return`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">${esc(r.n)}<br>${unitF(r.v,u)}</div><p>Planned walk breaks. Start slower than you want to.</p><div class="hgo"><div class="s"><b>Have fun out there</b>log it when you're done</div><button class="go" data-act="sub" data-v="alog" data-id="run" data-pre="${r.v}">Log</button></div></div>`;
     if(r.opt&&j!==hi)return prow(`${r.n}, ${unitF(r.v,u)}`,'Optional, easy',pbtn(ranToday?'Log another':'Log run',0,'run',r.v));
     const mins=u==='min'?r.v:Math.round(r.v*13),pl=rwPlan(stepI,mins);
+    if(j===hi&&ranToday&&!rwt)return drow(`${esc(r.n)} done`,`${ranAmt?unitF(ranAmt,u)+' logged today. ':''}Nice work.`,'blue')+`<div class="hlinks"><button class="q" data-act="sub" data-v="alog" data-id="run">Log another run</button></div>`;
     if(j!==hi)return prow(`${r.n}, ${unitF(r.v,u)}`,`Run:walk ${rwTxt} · ${pl.n} rounds`,pbtn('Log run',0,'run',r.v));
     return`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">${esc(r.n)}<br>${unitF(r.v,u)}</div>
      <p>${r.opt?'Optional and easy. ':''}Run:walk ${rwTxt} · ${pl.n} rounds.</p><p>5 min walk before and after.</p>
@@ -593,7 +597,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
   (dp.rest?`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">Rest day</div><p>A walk is fine. Mobility if you feel stiff.</p></div>`:'')+
   runRows+
   (dp.lift?(lastHeavy?`<div class="tile"><strong>Light lifting only</strong><p class="mute" style="margin:4px 0 0">No heavy legs this close to the race. Upper body or skip.</p></div>`:'')+(liftedToday?'':liftCard)+sameDay:'')+
-  (!dp.rest?prow('Mobility, 10 min','Hips, ankles, upper back',pbtn('Log','','mob',10)):prow('Mobility','Log it if you did some',pbtn('Log','','mob',null)))+
+  (mobToday?drow('Mobility done','Logged today.','teal'):!dp.rest?prow('Mobility, 10 min','Hips, ankles, upper back',pbtn('Log','','mob',10)):prow('Mobility','Log it if you did some',pbtn('Log','','mob',null)))+
   prow('Run-walk timer','Any day, outside your plan','<button class="ob" data-act="rwfree">Set up</button>')+
   week+
   (logged?`<h2 class="wk">Logged this week</h2><div class="tile" style="padding-top:4px">${logged}</div>`:'')+rank+foot};
