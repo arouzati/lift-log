@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v33` live, `liftlog-v34` on the setup branch) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v34` live, `liftlog-v35` on the setup branch) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,11 +66,13 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Built, NOT published (branch claude/project-thread-4m6it6, sw.js liftlog-v34; renumber if v34 goes out first). No data version change: S.plan and S.onb are optional fields, like S.race.
+Built, NOT published (branch claude/project-thread-4m6it6, sw.js liftlog-v35). No data version change: S.plan and S.onb are optional fields, like S.race.
 
 1. Setup for new phones (Amir said build it, 2026-12-24). A phone with no saved data opens setup (S.onb): goal, starting point, days + long run day + equipment, optional race, health check, then "Your plan". It writes S.plan and starter routines Full body A/B(/C) from the library with no weights, knee warm-up off. Phones with data never see it; tested that Amir-style data renders the same on every tab. Calibration while S.plan.chk is unset: target 3 in reserve (4 with joint pain), 2 sets in week 1, and for exercises with no history the "Finding your weight" note plus a next-weight suggestion after each set (adjust(), e.cal). No-race plans use baseWeek() (10% caps, cutback every 4th week); half/marathon use the existing block only when there are enough weeks (raceNeed), else base weeks with a taper; a half-only block uses S.block.end/stop. Week-2 check-in (vChk) on Today. Start over now opens setup. Backups carry plan. No trial or paywall. Plan doc: https://claude.ai/artifact/GV8RJf3rhKrgRHU9kSdScq. Tests in project files zoor/qa/setup/. Old QA scripts that open a blank phone now land on setup.
 
-Before that: Published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
+Before that: Published 2026-12-24 as liftlog-v34, no data change (Amir said "update"): Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
+
+Before that: published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
 
 1. Run-walk timer redo. Big phase panel (blue while running), timer up to 150 px, round and next part in large text, Pause and Finish pinned above the tab bar, Discard top right (two taps). Sounds: rising tones for run, falling for walk, ticks for the last 3 seconds, a voice says the next part; sound re-opens on any touch and on return to the app (it was dead after a reload or app switch); Test sound button. Run-walk timer on any day: Today > Run-walk timer > pick 1:1 to 8:1 and minutes.
 
