@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v33`) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v34`) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,9 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Branch claude/project-thread-nvq0tz, liftlog-v34, no data change, NOT published: Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
+Empty. Published 2026-12-24 as liftlog-v34, no data change (Amir said "update"): Today (race block) swaps the run hero for a small "Easy run done" card with a blue check once a run is logged today (unless the timer is running), with "Log another run" under it; mobility row becomes "Mobility done" (teal check) once mobility is logged today. Apple Watch steps are cream text, not grey.
 
-Published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
+Before that: published 2026-12-24 as liftlog-v33, no data change (Amir said "update"). Three changes from his workout feedback:
 
 1. Run-walk timer redo. Big phase panel (blue while running), timer up to 150 px, round and next part in large text, Pause and Finish pinned above the tab bar, Discard top right (two taps). Sounds: rising tones for run, falling for walk, ticks for the last 3 seconds, a voice says the next part; sound re-opens on any touch and on return to the app (it was dead after a reload or app switch); Test sound button. Run-walk timer on any day: Today > Run-walk timer > pick 1:1 to 8:1 and minutes.
 
