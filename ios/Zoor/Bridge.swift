@@ -105,6 +105,18 @@ enum Bridge {
       };
       try { Object.defineProperty(navigator, 'wakeLock', { value: wakeLock, configurable: true }); } catch (e) {}
 
+      // 5. App feel: no text selection or callouts on buttons, no grey tap flash, no zoom.
+      //    Fields stay selectable. Applied here so the web app itself is unchanged.
+      var feel = function () {
+        var st = document.createElement('style');
+        st.textContent = 'body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}' +
+          'input,textarea,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}';
+        (document.head || document.documentElement).appendChild(st);
+        var vp = document.querySelector('meta[name=viewport]');
+        if (vp && !/maximum-scale/.test(vp.content)) vp.content += ',maximum-scale=1,user-scalable=no';
+      };
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', feel); else feel();
+
       window.zoorNative = true;
     })();
     """#

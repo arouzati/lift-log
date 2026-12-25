@@ -20,6 +20,11 @@ struct WebShell: UIViewRepresentable {
         webView.scrollView.backgroundColor = .black
         // The page handles the notch and home bar itself (viewport-fit=cover).
         webView.scrollView.contentInsetAdjustmentBehavior = .never
+        // Swipe from the left edge goes back (the web app gives each sub-screen a history entry).
+        webView.allowsBackForwardNavigationGestures = true
+        // No Safari-style link previews or page zoom: it should feel like an app, not a web page.
+        webView.allowsLinkPreview = false
+        webView.scrollView.pinchGestureRecognizer?.isEnabled = false
         webView.navigationDelegate = coordinator
         webView.uiDelegate = coordinator
         #if DEBUG
