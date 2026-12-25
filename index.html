@@ -329,8 +329,8 @@ let restEnd=0,restTot=0,armed='',kp=null,rc=false,pick=null,sub=null,done=false,
 
 const mkEx=ex=>{const p=plan(ex),last=lastFor(ex.n)||[];
   // Setup plans: no history means "find your weight"; calibration weeks aim for 3 in reserve (4 with pain), 2 sets in week 1.
-  const cr=ex.mob||ex.rir==null?null:calRir(),cal=!!S.plan&&ex.k==='w'&&!ex.mob&&!last.length;
-  const sets=calOn()&&planWk()===1&&!ex.mob&&p.sets.length>2?p.sets.slice(0,2):p.sets,n=sets.length;
+  const cal=!!S.plan&&ex.k==='w'&&!ex.mob&&!last.length,cr=ex.mob||ex.rir==null?null:calRir()??(cal?(S.plan.health==='pain'?4:3):null);
+  const sets=S.plan&&planWk()===1&&!ex.mob&&p.sets.length>2?p.sets.slice(0,2):p.sets,n=sets.length;
   const note=cal?'Finding your weight. Start with a weight you could lift 15 or more times. After each set, tap how many reps you had left, and Zoor suggests the next weight.':cr!=null?p.note.replace(/ Leave (about )?\d.*$/,'')+' Leave about '+cr+' in reserve while Zoor calibrates.':p.note;
   return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,inc:ex.inc,adj:'',rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,cal,note,sets:sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,pw:s.w,pr:s.r,rir:null,trir:ex.rir==null?null:cr!=null?cr:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}};
 const start=id=>{const r=id?rt(id):null;const list=r?(S.warm&&!r.nowarm?KOT:[]).concat(r.ex):[];
@@ -597,15 +597,15 @@ const baseWeek=(d0=new Date())=>{const p=S.plan,sp=pSplit(),u=pUnit(),mon=monday
   if(sp.r>1){const f=addD(mon,-30),l30=runsIn(f<st?st:f,mon).reduce((m,a)=>Math.max(m,runVal(a,u)),0),lt=Math.max(w/sp.r,u==='mi'?w*0.4:Math.max(p.run==='none'?20:30,w*0.35));
     l=rnU(Math.min(lt,l30>0?Math.max(l30*1.1,u==='mi'?2:20):lt),u);easy=(x=>u==='min'?Math.floor(x/5)*5:Math.floor(x*2)/2)(Math.max(0,(w-l)/(sp.r-1)))}
   const cal=wk<=2&&calOn();
-  return{base:1,wk,mon,u,w,l,easy,isRace:false,phase:cal?'Calibration':'Base',lab:cal?'Calibration · week '+wk+' of 2':'Base · week '+wk,
+  return{base:1,wk,mon,u,w,l,easy,isRace:false,phase:cal?'Calibration':'Base',lab:cal?'Calibration':'Base · week '+wk,
     t:{lf:sp.l,r:sp.r,mb:(sp.l+sp.r)*10+(sp.m?20:0),cut:cut?1:0},why,pre:false,rw0:RW0[p.run]}};
 // This week for whoever is using Zoor: the marathon block as before, or the setup plan's week.
 const curWeek=(d0=new Date())=>{if(!S.plan)return blockWeek(d0);const b=blockWeek(d0);
   if(b&&!b.pre&&!(S.block.stop&&dk(b.mon)>S.block.stop)){if(S.block.stop)b.lab=b.phase+' · week '+b.wk+' of 24';b.rw0=RW0[S.plan.run];return b}return baseWeek(d0)};
-// Hard runs (Run better plans, after the check-in): 1 the first week, then 2. Not while on run-walk under 8:1, with joint pain, or in race week.
+// Hard runs (Run better plans, after the check-in): none in plan weeks 1-2, 1 in week 3, then 2. Not while on run-walk under 8:1, with joint pain, or in race week.
 // At least one easy run stays besides the long run, except on 2-run weeks. Never the day before the long run. 1st = intervals, 2nd = tempo.
 const hardN=bw=>{const p=S.plan;if(!p||p.goal!=='run'||!p.chk||p.health!=='ok'||bw.isRace)return 0;const rn=rwNow(),st=rn.i==null?(RW0[p.run]??0):rn.up?rn.i+1:rn.i;if(st<5)return 0;
-  const n=wkBetween(pd(p.chk),bw.mon||new Date())<1?1:2;return(bw.t&&bw.t.cut)||(bw.why||[]).some(w=>/Taper|Race week/.test(w))?Math.min(n,1):n};
+  const wk=planWk(bw.mon||new Date());if(wk<3)return 0;const n=wk===3?1:2;return(bw.t&&bw.t.cut)||(bw.why||[]).some(w=>/Taper|Race week/.test(w))?Math.min(n,1):n};
 const hardMin=(v,u)=>u==='min'?v:Math.round(v*11);
 const hardDays=(bw,lay)=>{const n0=hardN(bw);if(!n0)return[];const L=lay.findIndex(d=>d.run==='long'),ez=lay.map((d,i)=>i).filter(i=>lay[i].run==='easy'&&hardMin(runCap(bw.easy,bw.u),bw.u)>=29);
   const cand=ez.filter(i=>L<0||i!==(L+6)%7),n=Math.min(n0,ez.length>=2?ez.length-1:ez.length,cand.length);if(!n)return[];
@@ -673,14 +673,15 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
    <div class="tile"><h3>How calibration works</h3><p class="mute" style="margin:4px 0 0">No weights are set for you. ${sp.l?'Your first two lifts find your working weights, set by set. ':''}${sp.r?'Your first runs set your level'+(a.run==='none'?', starting with run-walk 1:1':'')+'. ':''} After two weeks Zoor shows what it learned and builds week 3 from it.</p></div>`+foot('Start week 1','obgo');
   S.plan=keep.plan;if(keep.race)S.race=keep.race;else delete S.race;if(keep.block)S.block=keep.block;else delete S.block;if(!keep.plan)delete S.plan;return html};
 // Week-2 check-in: due 2 weeks after setup once a couple of lifts and runs are logged.
-const chkDue=()=>{const p=S.plan;if(!p||p.chk||today()<dk(addD(pd(p.start),14)))return false;const sp=pSplit();
-  const L=S.hist.filter(h=>h.date>=p.made&&!isMobW(h)).length,R=(S.acts||[]).filter(a=>a.k==='run'&&a.date>=p.made).length;return L>=Math.min(2,sp.l*2)&&R>=Math.min(3,sp.r*2)};
-const vChk=()=>{const p=S.plan,bw=curWeek(),seen=new Set(),rows=[],rn=rwNow();
-  S.routines.filter(r=>/^p[ABC]$/.test(r.id)).forEach(r=>r.ex.forEach(e=>{if(seen.has(e.n))return;seen.add(e.n);const l=lastFor(e.n);if(!l)return;
+// Check-in as soon as there is one lift and one run to learn from (Amir, 2026-12-24). Lifts not done yet keep finding their weight the first time.
+const chkDue=()=>{const p=S.plan;if(!p||p.chk)return false;const sp=pSplit();
+  const L=S.hist.filter(h=>h.date>=p.made&&!isMobW(h)).length,R=(S.acts||[]).filter(a=>a.k==='run'&&a.date>=p.made).length;return L>=(sp.l?1:0)&&R>=(sp.r?1:0)};
+const vChk=()=>{const p=S.plan,bw=curWeek(),seen=new Set(),rows=[],rn=rwNow();let left=0;
+  S.routines.filter(r=>/^p[ABC]$/.test(r.id)).forEach(r=>r.ex.forEach(e=>{if(seen.has(e.n))return;seen.add(e.n);const l=lastFor(e.n);if(!l){left++;return}
     const top=l.reduce((b,s)=>(s.w||0)>(b.w||0)?s:b,l[0]);rows.push(`<li><span>${dotI('var(--coral)')} ${esc(short(e.n))}</span><b class="num">${top.t!=null?top.t+'s':(top.w?top.w+' lb × ':'')+(top.r??'—')}</b></li>`)}));
   const L=S.hist.filter(h=>h.date>=p.made&&!isMobW(h)).length,R=(S.acts||[]).filter(a=>a.k==='run'&&a.date>=p.made).length;
   return`<button class="back" data-act="sub">${icon('back')}Today</button><h1>Here's what we learned</h1><p class="mute" style="margin:-8px 0 16px">From ${L} lift${L===1?'':'s'} and ${R} run${R===1?'':'s'} since ${fd(p.made)}</p>
-   ${rows.length?`<div class="tile"><span class="mute sm">Working weights</span><ul class="list" style="margin-top:4px">${rows.join('')}</ul></div>`:''}
+   ${rows.length?`<div class="tile"><span class="mute sm">Working weights</span><ul class="list" style="margin-top:4px">${rows.join('')}</ul>${left?`<p class="mute sm" style="margin:8px 0 0">${left} more lift${left===1?'':'s'} find${left===1?'s':''} ${left===1?'its':'their'} weight the first time you do ${left===1?'it':'them'}.</p>`:''}</div>`:''}
    ${bw.t.r?`<div class="tile"><span class="mute sm">Running this week</span><ul class="list" style="margin-top:4px"><li><span>${dotI('var(--blue)')} Weekly running</span><b class="num">${unitF(bw.w,bw.u)}</b></li>${bw.t.r>1?`<li><span>${dotI('var(--blue)')} Long run</span><b class="num">${unitF(bw.l,bw.u)}</b></li>`:''}<li><span>${dotI('var(--blue)')} Run:walk</span><b>${rn.i==null?RW[RW0[p.run]]:RW[rn.up?rn.i+1:rn.i]}</b></li></ul></div>`:''}
    <p class="mute">From here, lifts aim for 2 reps in reserve and go up when you have reps to spare. Running follows what you log, at most 10% more a week.</p>
    <div class="acts"><button class="p" data-act="chkok">Use this plan</button><button data-act="nav" data-v="train">Change my routines</button></div>`};
@@ -766,7 +767,7 @@ const vToday=()=>{if(sub&&sub.v==='alog')return vALog();if(rwt&&!(sub&&sub.v==='
    <div class="trio"><div><b class="num">${lifts}</b><small> / ${bw.t.lf}</small><p>lifts</p></div><div><b class="num">${w.mob}</b><small> / ${bw.t.mb}</small><p>min mobility</p></div><div><b class="num">${bw.isRace?'Race':unitF(bw.l,u)}</b><p>${bw.isRace?(bw.t.race==='full'?'marathon':'half')+' Sunday':'long run '+(S.plan?DN[longDay(S.plan)]:'Sat')}${bw.t.cut?' · cutback':''}</p></div></div>
    ${bw.why.length?`<p class="mute sm" style="margin:16px 0 0">${bw.why.join(' ')}</p>`:''}<div style="height:24px"></div>`;
   const foot=S.race&&rd>=0?`<button class="rfoot" data-act="sub" data-v="race" data-go="more"><span>${esc(S.race.n)} · ${fd(S.race.d)}</span><b class="num">${rd} day${rd===1?'':'s'}</b></button>`:'';
-  const ptile=!S.plan?'':chkDue()?`<button class="tile" data-act="sub" data-v="chk" style="border:1px solid var(--edge)"><div class="hrow"><div><h3>Your check-in is ready</h3><span class="mute">See what Zoor learned from your first two weeks</span></div>${icon('right')}</div></button>`:calOn()&&planWk()<=2?`<div class="tile"><h3>Calibration, week ${planWk()} of 2</h3><p class="mute" style="margin:4px 0 0">${pSplit().l?'Your first lifts find your working weights, set by set. Log reps left after each set and Zoor does the rest.':''}${pSplit().r?' Your runs set your level.':''}</p></div>`:'';
+  const ptile=!S.plan?'':chkDue()?`<button class="tile" data-act="sub" data-v="chk" style="border:1px solid var(--edge)"><div class="hrow"><div><h3>Your check-in is ready</h3><span class="mute">See what Zoor learned from your first workouts</span></div>${icon('right')}</div></button>`:calOn()?`<div class="tile"><h3>Calibration</h3><p class="mute" style="margin:4px 0 0">${pSplit().l?'Your first lift finds your working weights, set by set. Log reps left after each set and Zoor does the rest.':''}${pSplit().r?' Your first run sets your level.':''} Then Zoor shows you your plan.</p></div>`:'';
   return head+ptile+pain+
   (dp.rest?`<div class="hero">${tri}<span class="k">${k}</span><div class="disp hx">Rest day</div><p>A walk is fine. Mobility if you feel stiff.</p></div>`:'')+
   runRows+

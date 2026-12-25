@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v36` live) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v36` live, `liftlog-v37` on the quick check-in branch) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -66,7 +66,11 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-25 as liftlog-v36, no data change (Amir said "update"). Dark icon: icon-180/192/512 now the mosaic mil on near-black (#2a2a2c to #0e0e10), lapis original in alt-icons/3, clear-background dark in alt-icons/4 for a native dark variant. Icon URLs carry ?v=2. iOS web apps get one icon (no auto dark switch) and keep the icon from when they were added, so the phone needs a re-add: export a backup first.
+Built, NOT published (branch claude/project-thread-4m6it6, sw.js liftlog-v37), no data change:
+
+1. Quicker check-in (Amir, 2026-12-24): setup plans show the check-in after one lift and one run (whichever the plan has), with no 2-week wait (chkDue). The check-in lists weights found so far and says how many lifts still find their weight the first time; those keep e.cal and target 3 in reserve (4 with pain) even after the check-in. Week 1 of a setup plan keeps 2 sets. Today's tile just says "Calibration". Hard runs stay on plan weeks: none in weeks 1-2, 1 in week 3, 2 from week 4, and only after the check-in. Test: project files zoor/qa/setup/quick-checkin-test.js.
+
+Before that: published 2026-12-25 as liftlog-v36, no data change (Amir said "update"). Dark icon: icon-180/192/512 now the mosaic mil on near-black (#2a2a2c to #0e0e10), lapis original in alt-icons/3, clear-background dark in alt-icons/4 for a native dark variant. Icon URLs carry ?v=2. iOS web apps get one icon (no auto dark switch) and keep the icon from when they were added, so the phone needs a re-add: export a backup first.
 
 Before that: published 2026-12-25 as liftlog-v35, no data version change (Amir said "update"). S.plan and S.onb are optional fields, like S.race. Two parts:
 
