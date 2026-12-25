@@ -32,6 +32,7 @@ struct WebShell: UIViewRepresentable {
         #endif
 
         coordinator.webView = webView
+        coordinator.watchStore()
         coordinator.refreshScripts(webView)
         webView.load(URLRequest(url: WebFiles.start))
         return webView
@@ -43,13 +44,21 @@ struct WebShell: UIViewRepresentable {
         let store = LocalStore()
         weak var webView: WKWebView?
 
+        /// Shows or clears the save warning on the page whenever the store's state changes.
+        func watchStore() {
+            store.onProblem = { [weak self] problem in
+                guard let webView = self?.webView else { return }
+                webView.evaluateJavaScript("window.zoorSaveProblem && window.zoorSaveProblem('\(problem.rawValue)')")
+            }
+        }
+
         /// Rebuilds the start-up script with the latest saved data. Runs before every
         /// page load, so a reload never brings back older data.
         func refreshScripts(_ webView: WKWebView) {
             let ucc = webView.configuration.userContentController
             ucc.removeAllUserScripts()
             ucc.addUserScript(WKUserScript(
-                source: Bridge.script(seed: store.values),
+                source: Bridge.script(seed: store.values, problem: store.problem),
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true))
         }
@@ -67,6 +76,10 @@ struct WebShell: UIViewRepresentable {
                 }
             case "del":
                 if let key = body["k"] as? String { store.set(key, nil) }
+            case "retry":
+                store.write()
+            case "ack":
+                store.dismissReadProblem()
             case "awake":
                 UIApplication.shared.isIdleTimerDisabled = (body["on"] as? Bool) ?? false
             case "share":
