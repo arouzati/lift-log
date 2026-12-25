@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v37` live) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v38` live) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -61,12 +61,12 @@ Everything is in the repo root. No build step. No dependencies.
 - Progress: per-exercise chart (est. 1RM, top weight, volume), weekly volume, sets by muscle group.
 - Levels: benchmarks and ranks for cardio, strength, mobility. Plain-English level names.
 - More: categorised settings rows, history, backup and restore, spreadsheet import (workouts and routines), reset.
-- Library: 108 standard exercises in 7 groups, plus custom exercises.
+- Library: 109 standard exercises (Landmine Press added in v38) in 7 groups, plus custom exercises.
 - Logic: RIR-aware double progression, set-to-set adjustment, least-recently-done rotation.
 
 ## Update queue (build these, publish only on "update")
 
-Waiting on "update". Branch claude/project-thread-4m6it6 (setup work below, merged with the Sunday calendar branch claude/project-thread-nvq0tz), sw.js liftlog-v38, no data version change (S.plan.avoid, S.plan.doc, S.plan.sw, S.plan.sh, S.plan.spl are optional fields):
+Empty. Published 2026-12-25 as liftlog-v38 (Amir said "update"): setup work from claude/project-thread-4m6it6 merged with the Sunday calendar branch claude/project-thread-nvq0tz, no data version change (S.plan.avoid, S.plan.doc, S.plan.sw, S.plan.sh, S.plan.spl are optional fields):
 
 0. Month calendar and Train week strip start on Sunday (Amir, 2026-12-25). Display only: plan weeks, weekly totals and the Today strip stay Monday to Sunday.
 
