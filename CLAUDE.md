@@ -72,7 +72,9 @@ Waiting on "update". Branch claude/project-thread-4m6it6, sw.js liftlog-v38, no 
 2. Swap on the plan screen: "Your lifts" lists Full body A/B(/C); Swap cycles a slot through same-pattern moves (saved in S.plan.sw).
 3. More > Your plan (only phones with S.plan): summary plus "Change my plan", which reruns setup prefilled. Keeps history, start date, check-in, and the race block if race and date are unchanged; rebuilds Full body A/B/C only.
 4. Audit fixes: plan screen says each lift finds its weight the first time and the check-in comes after one lift and one run; routine preview shows the sets and reserve the workout starts with (2 sets in week 1, calibration reserve).
-Test: project files zoor/qa/setup/injury-swap-test.js. Old setup tests pass; calibration-checkin test now picks Knees.
+5. Shoulders get one more tap (SHM): pressing overhead, pressing forward, hanging or pull-ups; only those moves swap (none picked = all three). Overhead press swaps to Landmine Press (new library exercise, gym) or high-incline dumbbell press, then lateral raise. Lateral and front raises get "Raise to shoulder height, no higher." when shoulders are protected. S.plan.sh.
+6. Lift split (Amir chose full body or upper/lower, 2026-12-24): step 3 asks "How to split your lifts" with pros and cons, from 2 lift days, not for no-equipment. Upper/lower builds Upper A + Lower A, plus Upper B + Lower B from 3 lift days (PUL), ids pA-pD. S.plan.spl. Your plan shows it.
+Test: project files zoor/qa/setup/injury-swap-test.js. Old setup tests pass; calibration-checkin test now picks Knees. Also shoulder-overhead-test.js and upper-lower-test.js.
 
 Before that: Published 2026-12-25 as liftlog-v37, no data change (Amir said "update"):
 
