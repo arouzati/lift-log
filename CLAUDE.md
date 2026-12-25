@@ -66,7 +66,9 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Waiting on "update". Branch claude/project-thread-4m6it6, sw.js liftlog-v38, no data version change (S.plan.avoid, S.plan.doc, S.plan.sw are optional fields):
+Waiting on "update". Branch claude/project-thread-4m6it6 (setup work below, merged with the Sunday calendar branch claude/project-thread-nvq0tz), sw.js liftlog-v38, no data version change (S.plan.avoid, S.plan.doc, S.plan.sw, S.plan.sh, S.plan.spl are optional fields):
+
+0. Month calendar and Train week strip start on Sunday (Amir, 2026-12-25). Display only: plan weeks, weekly totals and the Today strip stay Monday to Sunday.
 
 1. Areas to protect (Amir, 2026-12-24). Setup step 5 "Anything to work around?": pick areas (knees, lower back, shoulders, hips, wrists or elbows, ankles or feet, neck, somewhere else), then "Hurts right now" / "Old injury, fine now", then "Has a doctor limited your exercise?". Banned moves per area (AV) swap to the same movement pattern for the equipment (PAT, pickEx); the mobility routine drops banned moves. Hurts now = health 'pain' (4 in reserve, plus one mobility session, run-walk starts 2 steps lower for knee/hip/ankle/back). Doctor = p.doc (no hard runs).
 2. Swap on the plan screen: "Your lifts" lists Full body A/B(/C); Swap cycles a slot through same-pattern moves (saved in S.plan.sw).
