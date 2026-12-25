@@ -66,6 +66,8 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
+Branch claude/project-thread-nvq0tz, sw liftlog-v38, no data change, NOT published: month calendar and Train week strip start on Sunday (Amir, 2026-12-25). Display only: plan weeks, weekly totals and the Today strip stay Monday to Sunday.
+
 Empty. Published 2026-12-25 as liftlog-v37, no data change (Amir said "update"):
 
 1. Quicker check-in (Amir, 2026-12-24): setup plans show the check-in after one lift and one run (whichever the plan has), with no 2-week wait (chkDue). The check-in lists weights found so far and says how many lifts still find their weight the first time; those keep e.cal and target 3 in reserve (4 with pain) even after the check-in. Week 1 of a setup plan keeps 2 sets. Today's tile just says "Calibration". Hard runs stay on plan weeks: none in weeks 1-2, 1 in week 3, 2 from week 4, and only after the check-in. Test: project files zoor/qa/setup/quick-checkin-test.js.
