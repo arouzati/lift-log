@@ -18,7 +18,7 @@ Zoor: House of Strength. A training app for lifting, cardio and mobility. The id
 3. **Never invent** his enrollment status, earnings, or code he has. If you don't know, ask.
 4. **Protect his data.** All data lives in the phone's localStorage under the key `liftlog.v1`. Do not rename the key. The data carries a version (`S.ver`); change its shape only by adding a step to the end of `MIG` in index.html. Do not change the URL path `/lift-log`. Either one wipes his history. Any change to the data shape needs a migration that keeps old data working.
 5. **Keep his personal history out of the repo.** It is public.
-6. **Bump the cache name in `sw.js`** (now `liftlog-v35` live, `liftlog-v36` on the dark icon branch) on every published change, or phones keep the old version.
+6. **Bump the cache name in `sw.js`** (now `liftlog-v36` live) on every published change, or phones keep the old version.
 7. **Plain and direct.** Short sentences. Ask him one thing at a time when you need a decision.
 8. **End every session with a "For Muse" block** (format below).
 
@@ -48,7 +48,7 @@ Everything is in the repo root. No build step. No dependencies.
 - `index.html` — the whole app. HTML, CSS and JavaScript in one file (~77 KB).
 - `sw.js` — service worker for offline use.
 - `manifest.json` — home-screen app name, colours, icons.
-- `icon-180.png`, `icon-192.png`, `icon-512.png` — live icon (mosaic mil on plain lapis; dark version waiting in the queue).
+- `icon-180.png`, `icon-192.png`, `icon-512.png` — live icon (mosaic mil on near-black; lapis original in alt-icons/3).
 - `alt-icons/` — the two shortlisted icons.
 
 ### What is built
@@ -66,7 +66,7 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Dark icon (branch claude/project-thread-rud9gp, liftlog-v36, no data change): icon-180/192/512 now the mosaic mil on near-black (#2a2a2c to #0e0e10), lapis original in alt-icons/3, clear-background dark in alt-icons/4 for a native dark variant. Icon URLs carry ?v=2. iOS web apps get one icon (no auto dark switch) and keep the icon from when they were added, so the phone needs a re-add: export a backup first.
+Empty. Published 2026-12-25 as liftlog-v36, no data change (Amir said "update"). Dark icon: icon-180/192/512 now the mosaic mil on near-black (#2a2a2c to #0e0e10), lapis original in alt-icons/3, clear-background dark in alt-icons/4 for a native dark variant. Icon URLs carry ?v=2. iOS web apps get one icon (no auto dark switch) and keep the icon from when they were added, so the phone needs a re-add: export a backup first.
 
 Before that: published 2026-12-25 as liftlog-v35, no data version change (Amir said "update"). S.plan and S.onb are optional fields, like S.race. Two parts:
 
