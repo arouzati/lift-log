@@ -604,7 +604,7 @@ const layout=(p,nL,nR,nM)=>{const D=[...p.days].sort((a,b)=>a-b),out=Array.from(
   let cand=D.filter(d=>d!==L);if(!cand.length)cand=D.slice();
   const sc=c=>c.reduce((t,d)=>t-(L!=null&&(d+1)%7===L?100:0)-(out[d].run?10:0),0)+gapMin(c);
   (combos(cand,Math.min(nL,cand.length)).sort((a,b)=>sc(b)-sc(a))[0]||[]).forEach(d=>out[d].lift=true);
-  if(nM){const f=D.find(d=>!out[d].run&&!out[d].lift);if(f!=null)out[f].mob=true}
+  if(nM){const f=D.find(d=>!out[d].run&&!out[d].lift)??D.find(d=>out[d].lift&&!out[d].run)??D.find(d=>out[d].run!=='long');if(f!=null)out[f].mob=true}
   return out};
 // Pain now: one mobility session a week even if the goal has none (Zoor says so on the health step).
 const pSplit=()=>{const s=split(S.plan.goal,S.plan.days.length);if(S.plan.health==='pain'&&!s.m)s.m=1;return s};
@@ -674,7 +674,7 @@ const editPlan=a=>{const old=S.plan,ob0=S.block,r0=S.race;applyPlan(a);S.plan.st
   S.routines=S.routines.filter(r=>!/^p[ABC]$/.test(r.id)||ids.includes(r.id)).map(r=>nr.find(x=>x.id===r.id)||r);nr.forEach(r=>{if(!S.routines.some(x=>x.id===r.id))S.routines.splice(r.id==='pC'?2:0,0,r)})};
 const vPlan=()=>{const p=S.plan,sp=pSplit(),av=(p.avoid||[]).map(k=>AREAS[k]);
   const row=(l,r)=>`<li><span>${l}</span><span class="mute" style="text-align:right">${r}</span></li>`;
-  return mback+`<h1>Your plan</h1><div class="tile"><ul class="list">${row('Goal',GOALS[p.goal][0])+row('Days',p.days.map(i=>DN[i]).join(', '))+row('Each week',spTxt(sp).replace(/\.$/,''))+row('Time per session',p.len+' min')+(sp.l?row('Where you lift',{gym:'Full gym',db:'Dumbbells at home',bw:'No equipment'}[p.gear]):'')+row('Race',S.race?esc(S.race.n)+' · '+fd(S.race.d):p.race!=='none'?RACEN[p.race]+', date later':'None')+row('Areas to protect',av.length?esc(av.join(', '))+(p.health==='pain'?' (hurts now)':''):'None')}</ul></div>
+  return mback+`<h1>Your plan</h1><div class="tile"><ul class="list">${row('Goal',GOALS[p.goal][0])+row('Days',p.days.map(i=>DN[i]).join(', '))+row('Each week',spTxt(sp).replace(/ a week\.$/,''))+row('Time per session',p.len+' min')+(sp.l?row('Where you lift',{gym:'Full gym',db:'Dumbbells at home',bw:'No equipment'}[p.gear]):'')+row('Race',S.race?esc(S.race.n)+' · '+fd(S.race.d):p.race!=='none'?RACEN[p.race]+', date later':'None')+row('Areas to protect',av.length?esc(av.join(', '))+(p.health==='pain'?' (hurts now)':''):'None')}</ul></div>
    <div class="acts"><button class="p" data-act="planed">Change my plan</button></div><p class="mute sm">Your workouts, runs and weights stay. Full body ${sp.l>=3?'A, B and C are':'A and B are'} rebuilt from your answers, so changes you made to ${sp.l>=3?'them':'them'} are replaced. Other routines stay as they are.</p>`};
 const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',len:45,race:'none',rd:'',rdl:'0',avoid:[],hurt:'1',doc:'0',sw:{}});
 // Weekly miles as tap ranges, so nobody leaves setup to look it up.
