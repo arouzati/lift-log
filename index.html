@@ -327,10 +327,13 @@ const next=()=>{const rot=S.routines.filter(r=>r.rot&&r.ex.length);if(!rot.lengt
 let esh=null,tsh=false,undo=null,undoT=0;
 let restEnd=0,restTot=0,armed='',kp=null,rc=false,pick=null,sub=null,done=false,met='e1',charts=[],ptab='lv',be=null,editMe=false,sw=null;
 
+// Setup plans: no history means "find your weight"; calibration weeks aim for 3 in reserve (4 with pain), 2 sets in week 1.
+const calX=(ex,last)=>{const cal=!!S.plan&&ex.k==='w'&&!ex.mob&&!last.length;return{cal,cr:ex.mob||ex.rir==null?null:calRir()??(cal?(S.plan.health==='pain'?4:3):null),two:!!S.plan&&planWk()===1&&!ex.mob}};
+// What the routine preview shows: the same sets and reserve the workout will start with.
+const preEx=ex=>{const{cr,two}=calX(ex,lastFor(ex.n)||[]);return{...ex,s:two&&ex.s.length>2?ex.s.slice(0,2):ex.s,...(cr!=null?{rir:cr,fail:false}:{})}};
 const mkEx=ex=>{const p=plan(ex),last=lastFor(ex.n)||[];
-  // Setup plans: no history means "find your weight"; calibration weeks aim for 3 in reserve (4 with pain), 2 sets in week 1.
-  const cal=!!S.plan&&ex.k==='w'&&!ex.mob&&!last.length,cr=ex.mob||ex.rir==null?null:calRir()??(cal?(S.plan.health==='pain'?4:3):null);
-  const sets=S.plan&&planWk()===1&&!ex.mob&&p.sets.length>2?p.sets.slice(0,2):p.sets,n=sets.length;
+  const{cal,cr,two}=calX(ex,last);
+  const sets=two&&p.sets.length>2?p.sets.slice(0,2):p.sets,n=sets.length;
   const note=cal?'Finding your weight. Start with a weight you could lift 15 or more times. After each set, tap how many reps you had left, and Zoor suggests the next weight.':cr!=null?p.note.replace(/ Leave (about )?\d.*$/,'')+' Leave about '+cr+' in reserve while Zoor calibrates.':p.note;
   return{n:ex.n,k:ex.k,rest:ex.rest,lo:ex.lo,hi:ex.hi,inc:ex.inc,adj:'',rir:ex.rir,fail:!!ex.fail,mob:!!ex.mob,cal,note,sets:sets.map((s,i)=>({w:s.w,r:s.r,t:s.t,pw:s.w,pr:s.r,rir:null,trir:ex.rir==null?null:cr!=null?cr:(ex.fail&&i===n-1?0:ex.rir),done:false,prev:fmt(last[i])}))}};
 const start=id=>{const r=id?rt(id):null;const list=r?(S.warm&&!r.nowarm?KOT:[]).concat(r.ex):[];
@@ -555,13 +558,42 @@ const PEX={
   c:['Step Up','Push Up','Lateral Raise (Dumbbell)','Hammer Curl (Dumbbell)','Single Leg Calf Raise']},
  bw:{new:[['Walking Lunge','Glute Bridge','Push Up','Plank'],['Bulgarian Split Squat','Step Up','Leg Raise','Side Plank']],c:['Wall Sit','Push Up','Single Leg Calf Raise','Deep Squat Hold']}};
 // Session length: drop exercises from the end (core and accessories go first), or add from the pool, to fit the minutes.
+// Areas to protect (Amir, 2026-12-24): moves that load an area are swapped for one of the same pattern that fits the equipment.
+const AREAS={knee:'Knees',back:'Lower back',shoulder:'Shoulders',hip:'Hips',wrist:'Wrists or elbows',ankle:'Ankles or feet',neck:'Neck',other:'Somewhere else'};
+const AV={knee:'Squat (Barbell)|Front Squat|Hack Squat (Machine)|Goblet Squat (Dumbbell)|Kettlebell Goblet Squat|Bulgarian Split Squat|Walking Lunge (Dumbbell)|Walking Lunge|Lunge (Dumbbell)|Step Up|Wall Sit|Deep Squat Hold|Leg Extension (Machine)|ATG Split Squat (per leg)|Reverse Nordic',
+ back:'Deadlift (Barbell)|Sumo Deadlift|Romanian Deadlift (Barbell)|Romanian Deadlift (Dumbbell)|Good Morning (Barbell)|Squat (Barbell)|Front Squat|Bent Over Row (Barbell)|T Bar Row|Overhead Press (Barbell)|Back Extension (Weighted Hyperextension)|Sit Up|Leg Raise|Hanging Leg Raise|Ab Wheel Rollout|Jefferson Curl',
+ shoulder:'Overhead Press (Barbell)|Overhead Press (Dumbbell)|Seated Overhead Press (Dumbbell)|Shoulder Press (Machine)|Arnold Press (Dumbbell)|Bench Press (Barbell)|Incline Bench Press (Barbell)|Chest Dip|Bench Dip|Upright Row (Barbell)|Pull Up|Chin Up|Hanging Leg Raise|Hanging Knee Raise|Dead Hang',
+ hip:'Squat (Barbell)|Front Squat|Deadlift (Barbell)|Sumo Deadlift|Bulgarian Split Squat|Walking Lunge (Dumbbell)|Walking Lunge|Lunge (Dumbbell)|Deep Squat Hold|ATG Split Squat (per leg)',
+ wrist:'Push Up|Bench Press (Barbell)|Close Grip Bench Press|Front Squat|Skullcrusher (Barbell)|Chest Dip|Bench Dip|Pull Up|Chin Up|Hanging Leg Raise|Hanging Knee Raise|Dead Hang|Farmers Walk|Ab Wheel Rollout',
+ ankle:'Walking Lunge (Dumbbell)|Walking Lunge|Lunge (Dumbbell)|Bulgarian Split Squat|Step Up|Single Leg Calf Raise|Standing Calf Raise (Machine)|Deep Squat Hold|Patrick Step (per leg)|ATG Split Squat (per leg)|Farmers Walk',
+ neck:'Squat (Barbell)|Overhead Press (Barbell)|Shrug (Dumbbell)|Upright Row (Barbell)|Sit Up|Crunch'};
+const banned=(n,a)=>(a.avoid||[]).some(k=>AV[k]&&AV[k].split('|').includes(n));
+// Same-pattern alternatives. g = full gym, d = dumbbells, b = no equipment. An exercise's pattern is the first list it appears in.
+const PAT={hi:'Deadlift (Barbell):g|Romanian Deadlift (Barbell):g|Romanian Deadlift (Dumbbell):gd|Hip Thrust (Barbell):g|Seated Leg Curl (Machine):g|Glute Bridge:gdb',
+ hp:'Bench Press (Barbell):g|Bench Press (Dumbbell):gd|Chest Press (Machine):g|Incline Bench Press (Dumbbell):gd|Push Up:gdb',
+ hl:'Bent Over Row (Barbell):g|Seated Cable Row - V Grip (Cable):g|Seated Row (Machine):g|Chest Supported T Bar Row:g|Dumbbell Row:gd|Rear Delt Fly (Dumbbell):gd',
+ vl:'Lat Pulldown (Cable):g|Pull Up:g|Chin Up:g|Seated Row (Machine):g|Dumbbell Row:gd',
+ co:'Plank:gdb|Side Plank:gdb|Pallof Press (Cable):g|Hanging Knee Raise:g|Hanging Leg Raise:g|Ab Wheel Rollout:g|Leg Raise:gdb|Crunch:gdb',
+ ca:'Standing Calf Raise (Machine):g|Single Leg Calf Raise:gdb|Seated Leg Curl (Machine):g|Glute Bridge:gdb',
+ sq:'Squat (Barbell):g|Front Squat:g|Hack Squat (Machine):g|Leg Press (Machine):g|Goblet Squat (Dumbbell):gd|Wall Sit:gdb|Glute Bridge:gdb',
+ lu:'Bulgarian Split Squat:gdb|Walking Lunge (Dumbbell):gd|Lunge (Dumbbell):gd|Walking Lunge:gdb|Step Up:gdb|Leg Press (Machine):g|Glute Bridge:gdb',
+ ac:'Lateral Raise (Dumbbell):gd|Hammer Curl (Dumbbell):gd|Rear Delt Fly (Dumbbell):gd|Face Pull:g|Bicep Curl (Dumbbell):gd|Triceps Pushdown:g|Push Up:gdb',
+ vp:'Overhead Press (Barbell):g|Overhead Press (Dumbbell):gd|Shoulder Press (Machine):g|Lateral Raise (Dumbbell):gd|Push Up:gdb',
+ ho:'Deep Squat Hold:gdb|Wall Sit:gdb|Glute Bridge:gdb|Plank:gdb'};
+const PATL=Object.fromEntries(Object.entries(PAT).map(([k,v])=>[k,v.split('|').map(x=>x.split(':'))]));
+const patOf=n=>Object.keys(PATL).find(k=>PATL[k].some(x=>x[0]===n));
+const altsFor=(o,a,used)=>{const k=patOf(o),g=({gym:'g',db:'d',bw:'b'})[a.gear]||'g';return k?PATL[k].filter(([n,gs])=>gs.includes(g)&&!banned(n,a)&&!used.has(n)).map(x=>x[0]):[]};
+// The exercise used for a starter slot: the person's swap if it still fits, else the original, else the first safe alternative. null = dropped.
+const pickEx=(o,a,used,seen)=>{const sw=(a.sw||{})[o];if(sw&&!banned(sw,a)&&!used.has(sw))return sw;if(!banned(o,a)&&!used.has(o))return o;const al=altsFor(o,a,used);return al.find(n=>!(seen&&seen.has(n)))||al[0]||null};
 const fitLen=(ex,pool,m,cap=8)=>{while(ex.length>3&&estMin(ex)>m+3)ex.pop();for(const e of pool){if(ex.length>=cap||estMin([...ex,e])>m+3)break;ex.push(e)}return ex};
 const stripW=r=>({...r,ex:r.ex.map(e=>({...e,s:e.s.map(s=>s.t!=null?{...s}:{...s,w:null})}))});
-const genRoutines=a=>{const sp=split(a.goal,a.days.length),P=PEX[a.gear]||PEX.gym,L=(a.gear==='gym'&&P[a.lift])||P.new,lists=[L[0].slice(),L[1].slice()];
+// Each exercise keeps its starter slot in _o while setup shows it (for Swap); _o is dropped before saving.
+const genRoutines0=a=>{const sp=split(a.goal,a.days.length),P=PEX[a.gear]||PEX.gym,L=(a.gear==='gym'&&P[a.lift])||P.new,lists=[L[0].slice(),L[1].slice()];
   if(sp.l>=3)lists.push(P.c.slice());if(a.goal==='run'||a.goal==='both'){if(!lists[0].includes('Single Leg Calf Raise')&&!lists[0].includes('Standing Calf Raise (Machine)'))lists[0].push('Single Leg Calf Raise')}
-  const mk=ns=>ns.map(n=>findDef(n,[])).filter(Boolean).map(e=>a.lift==='new'?{...e,fail:0}:e),all=[...new Set([...P.c,...L[0],...L[1]])];
-  const rs=lists.map((ns,i)=>({id:'p'+'ABC'[i],name:'Full body '+'ABC'[i],rot:true,ex:fitLen(mk(ns),mk(all.filter(n=>!ns.includes(n))),a.len||45,a.lift==='new'?7:8)}));
-  const m=seedRoutines().find(r=>r.id==='M');if(m)rs.push(stripW(m));return rs};
+  const seen=new Set(),mk=(ns,used)=>ns.map(o=>{const n=pickEx(o,a,used,seen);if(!n)return null;used.add(n);const e=findDef(n,[]);return e?{...(a.lift==='new'?{...e,fail:0}:e),_o:o}:null}).filter(Boolean),all=[...new Set([...P.c,...L[0],...L[1]])];
+  const rs=lists.map((ns,i)=>{const used=new Set(),ex=mk(ns,used),r={id:'p'+'ABC'[i],name:'Full body '+'ABC'[i],rot:true,ex:fitLen(ex,mk(all.filter(n=>!ns.includes(n)),used),a.len||45,a.lift==='new'?7:8)};r.ex.forEach(e=>seen.add(e.n));return r});
+  const m=seedRoutines().find(r=>r.id==='M');if(m){const s=stripW(m);s.ex=s.ex.filter(e=>!banned(e.n,a));rs.push(s)}return rs};
+const genRoutines=a=>genRoutines0(a).map(r=>({...r,ex:r.ex.map(({_o,...e})=>e)}));
 // Days of the week for each session. Long run on its day; no lift the day before it; lifts spread out; doubles only when days run short.
 const combos=(arr,k)=>k<=0?[[]]:arr.flatMap((x,i)=>combos(arr.slice(i+1),k-1).map(c=>[x,...c]));
 const gapMin=ds=>{if(ds.length<2)return 7;const s=[...ds].sort((a,b)=>a-b);let g=7;s.forEach((d,i)=>{g=Math.min(g,(i<s.length-1?s[i+1]:s[0]+7)-d)});return g};
@@ -574,7 +606,11 @@ const layout=(p,nL,nR,nM)=>{const D=[...p.days].sort((a,b)=>a-b),out=Array.from(
   (combos(cand,Math.min(nL,cand.length)).sort((a,b)=>sc(b)-sc(a))[0]||[]).forEach(d=>out[d].lift=true);
   if(nM){const f=D.find(d=>!out[d].run&&!out[d].lift);if(f!=null)out[f].mob=true}
   return out};
-const pSplit=()=>split(S.plan.goal,S.plan.days.length);
+// Pain now: one mobility session a week even if the goal has none (Zoor says so on the health step).
+const pSplit=()=>{const s=split(S.plan.goal,S.plan.days.length);if(S.plan.health==='pain'&&!s.m)s.m=1;return s};
+// Run-walk start. Pain now in a running joint (knee, hip, ankle, back) starts 2 steps lower.
+const RUNJ=['knee','hip','ankle','back'];
+const rw0p=(p=S.plan)=>{const b=RW0[p.run]??0;return p.health==='pain'&&(p.avoid||[]).some(k=>RUNJ.includes(k))?Math.max(0,b-2):b};
 const planWk=(d0=new Date())=>Math.max(1,wkBetween(pd(S.plan.start),d0)+1);
 const pUnit=()=>S.plan.run==='reg'?'mi':'min';
 const calOn=()=>!!(S.plan&&!S.plan.chk);
@@ -598,13 +634,13 @@ const baseWeek=(d0=new Date())=>{const p=S.plan,sp=pSplit(),u=pUnit(),mon=monday
     l=rnU(Math.min(lt,l30>0?Math.max(l30*1.1,u==='mi'?2:20):lt),u);easy=(x=>u==='min'?Math.floor(x/5)*5:Math.floor(x*2)/2)(Math.max(0,(w-l)/(sp.r-1)))}
   const cal=wk<=2&&calOn();
   return{base:1,wk,mon,u,w,l,easy,isRace:false,phase:cal?'Calibration':'Base',lab:cal?'Calibration':'Base · week '+wk,
-    t:{lf:sp.l,r:sp.r,mb:(sp.l+sp.r)*10+(sp.m?20:0),cut:cut?1:0},why,pre:false,rw0:RW0[p.run]}};
+    t:{lf:sp.l,r:sp.r,mb:(sp.l+sp.r)*10+(sp.m?20:0),cut:cut?1:0},why,pre:false,rw0:rw0p(p)}};
 // This week for whoever is using Zoor: the marathon block as before, or the setup plan's week.
 const curWeek=(d0=new Date())=>{if(!S.plan)return blockWeek(d0);const b=blockWeek(d0);
-  if(b&&!b.pre&&!(S.block.stop&&dk(b.mon)>S.block.stop)){if(S.block.stop)b.lab=b.phase+' · week '+b.wk+' of 24';b.rw0=RW0[S.plan.run];return b}return baseWeek(d0)};
+  if(b&&!b.pre&&!(S.block.stop&&dk(b.mon)>S.block.stop)){if(S.block.stop)b.lab=b.phase+' · week '+b.wk+' of 24';b.rw0=rw0p();return b}return baseWeek(d0)};
 // Hard runs (Run better plans, after the check-in): none in plan weeks 1-2, 1 in week 3, then 2. Not while on run-walk under 8:1, with joint pain, or in race week.
 // At least one easy run stays besides the long run, except on 2-run weeks. Never the day before the long run. 1st = intervals, 2nd = tempo.
-const hardN=bw=>{const p=S.plan;if(!p||p.goal!=='run'||!p.chk||p.health!=='ok'||bw.isRace)return 0;const rn=rwNow(),st=rn.i==null?(RW0[p.run]??0):rn.up?rn.i+1:rn.i;if(st<5)return 0;
+const hardN=bw=>{const p=S.plan;if(!p||p.goal!=='run'||!p.chk||p.health!=='ok'||p.doc||bw.isRace)return 0;const rn=rwNow(),st=rn.i==null?rw0p(p):rn.up?rn.i+1:rn.i;if(st<5)return 0;
   const wk=planWk(bw.mon||new Date());if(wk<3)return 0;const n=wk===3?1:2;return(bw.t&&bw.t.cut)||(bw.why||[]).some(w=>/Taper|Race week/.test(w))?Math.min(n,1):n};
 const hardMin=(v,u)=>u==='min'?v:Math.round(v*11);
 const hardDays=(bw,lay)=>{const n0=hardN(bw);if(!n0)return[];const L=lay.findIndex(d=>d.run==='long'),ez=lay.map((d,i)=>i).filter(i=>lay[i].run==='easy'&&hardMin(runCap(bw.easy,bw.u),bw.u)>=29);
@@ -624,12 +660,23 @@ const raceNeed=a=>(({full:{none:42,'20':30,reg:a.mi>=15?18:26},half:{none:24,'20
 const raceWks=a=>a.rd?Math.floor((pd(a.rd)-pd(today()))/(7*864e5)):null;
 const RACEN={'5k':'5K','10k':'10K',half:'Half marathon',full:'Marathon'};
 const applyPlan=a=>{const mon=monday(new Date());if(a.rdl==='1')a={...a,rd:''};
-  S.plan={goal:a.goal,lift:a.lift,run:a.run,mi:a.mi,days:[...a.days].sort((x,y)=>x-y),long:a.long,gear:a.gear,len:a.len||45,race:a.race,rd:a.rd||null,health:a.health,start:dk(mon),made:today()};
+  S.plan={goal:a.goal,lift:a.lift,run:a.run,mi:a.mi,days:[...a.days].sort((x,y)=>x-y),long:a.long,gear:a.gear,len:a.len||45,race:a.race,rd:a.rd||null,health:(a.avoid||[]).length&&a.hurt==='1'?'pain':a.doc==='1'?'doc':'ok',avoid:[...(a.avoid||[])],doc:a.doc==='1'||undefined,sw:{...(a.sw||{})},start:dk(mon),made:today()};
   delete S.race;delete S.block;const wks=raceWks(a);
   if(a.race!=='none'&&a.rd&&wks>=0){S.race={n:RACEN[a.race],d:a.rd};
     if((a.race==='full'||a.race==='half')&&wks>=Math.max(2,raceNeed(a))){const end=a.race==='full'?pd(a.rd):addD(pd(a.rd),18*7),st=addD(monday(end),-41*7),s0=st>mon?st:mon;
       S.block={start:dk(s0),half:a.race==='half'?a.rd:null,long:5,plan:1};if(a.race==='half'){S.block.end=dk(end);S.block.stop=a.rd}}}};
-const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',len:45,race:'none',rd:'',rdl:'0',health:'ok'});
+// Change the plan later (More > Your plan). Logged workouts, runs and weights stay. Calibration, the check-in and the plan's start date carry over.
+// The race block is kept when the race and date are unchanged. Starter routines Full body A/B/C are rebuilt; other routines stay.
+const planToOb=()=>{const p=S.plan,d=obDef();return{...d,...p,days:[...p.days],avoid:[...(p.avoid||[])],hurt:p.health==='pain'?'1':'0',doc:p.doc||p.health==='doc'?'1':'0',sw:{...(p.sw||{})},rd:S.race?S.race.d:p.rd||'',rdl:p.race!=='none'&&!(S.race||p.rd)?'1':'0'}};
+const editPlan=a=>{const old=S.plan,ob0=S.block,r0=S.race;applyPlan(a);S.plan.start=old.start;S.plan.made=old.made;if(old.chk)S.plan.chk=old.chk;
+  if(ob0&&old.race===S.plan.race&&r0&&S.race&&r0.d===S.race.d)S.block=ob0;
+  const nr=genRoutines(a).filter(r=>/^p[ABC]$/.test(r.id)),ids=nr.map(r=>r.id);
+  S.routines=S.routines.filter(r=>!/^p[ABC]$/.test(r.id)||ids.includes(r.id)).map(r=>nr.find(x=>x.id===r.id)||r);nr.forEach(r=>{if(!S.routines.some(x=>x.id===r.id))S.routines.splice(r.id==='pC'?2:0,0,r)})};
+const vPlan=()=>{const p=S.plan,sp=pSplit(),av=(p.avoid||[]).map(k=>AREAS[k]);
+  const row=(l,r)=>`<li><span>${l}</span><span class="mute" style="text-align:right">${r}</span></li>`;
+  return mback+`<h1>Your plan</h1><div class="tile"><ul class="list">${row('Goal',GOALS[p.goal][0])+row('Days',p.days.map(i=>DN[i]).join(', '))+row('Each week',spTxt(sp).replace(/\.$/,''))+row('Time per session',p.len+' min')+(sp.l?row('Where you lift',{gym:'Full gym',db:'Dumbbells at home',bw:'No equipment'}[p.gear]):'')+row('Race',S.race?esc(S.race.n)+' · '+fd(S.race.d):p.race!=='none'?RACEN[p.race]+', date later':'None')+row('Areas to protect',av.length?esc(av.join(', '))+(p.health==='pain'?' (hurts now)':''):'None')}</ul></div>
+   <div class="acts"><button class="p" data-act="planed">Change my plan</button></div><p class="mute sm">Your workouts, runs and weights stay. Full body ${sp.l>=3?'A, B and C are':'A and B are'} rebuilt from your answers, so changes you made to ${sp.l>=3?'them':'them'} are replaced. Other routines stay as they are.</p>`};
+const obDef=()=>({goal:'both',lift:'some',run:'20',mi:8,days:[0,1,3,5],long:5,gear:'gym',len:45,race:'none',rd:'',rdl:'0',avoid:[],hurt:'1',doc:'0',sw:{}});
 // Weekly miles as tap ranges, so nobody leaves setup to look it up.
 const MIB=[[3,'Under 5'],[8,'5–10'],[15,'10–20'],[25,'20+']],miTxt=m=>((MIB.find(x=>x[0]===+m)||[0,m])[1])+' miles a week';
 let ob={step:0,a:obDef(),msg:''};
@@ -642,7 +689,7 @@ const raceNote=a=>{if(a.race==='none'||!a.rd)return'';const w=raceWks(a);if(w<0)
   const need=raceNeed(a),from=a.run==='none'?'no running':a.run==='20'?'20-minute runs':miTxt(a.mi),nm=a.race==='full'?'marathon':'half marathon';
   return w<need?`<p class="obn">${w} weeks is short for a ${nm} from ${from}. Zoor will build only as far as is safe, about 10% a week, and aim for a run-walk finish. A later race gives you more room.</p>`:`<p class="obn">${w} weeks. Enough time for a steady build.</p>`};
 const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
-  const top=st>0&&st<6?`<div class="hrow obt"><button class="back" data-act="obback">${icon('back')}Back</button><span class="mute">${st} of 5</span></div><div class="obp" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`:'';
+  const top=st>0&&st<7?`<div class="hrow obt"><button class="back" data-act="obback">${icon('back')}${ob.edit&&st===1?'Cancel':'Back'}</button><span class="mute">${st} of 5</span></div><div class="obp" aria-hidden="true">${[1,2,3,4,5].map(i=>`<i class="${i<=st?'on':''}"></i>`).join('')}</div>`:'';
   const foot=(l,act='obnext',x='')=>`<div class="obf"><button class="p" data-act="${act}">${l}</button>${x}</div>`;
   const msg=ob.msg?`<p class="obn" role="alert">${esc(ob.msg)}</p>`:'';
   if(st===0)return`<div class="obw"><svg viewBox="0 0 150 132" width="120" aria-hidden="true"><path d="M75 8 143 124H7Z" fill="none" stroke="#f6eedc" stroke-width="3"/><circle cx="75" cy="8" r="7" fill="var(--coral)"/><circle cx="143" cy="124" r="7" fill="var(--blue)"/><circle cx="7" cy="124" r="7" fill="var(--teal)"/></svg>
@@ -658,9 +705,13 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
     <h2>Time per session</h2><div class="obcs">${[30,45,60,75].map(m=>obChip('len',m,m+' min')).join('')}</div><p class="mute sm" style="margin:0">Lifts and easy runs fit this. Long runs take longer.</p>`+foot('Continue');
   if(st===4)return top+`<h1>Training for a race?</h1><div class="obcs">${obChip('race','none','Not yet')}${obChip('race','5k','5K')}${obChip('race','10k','10K')}${obChip('race','half','Half')}${obChip('race','full','Marathon')}</div>
     ${a.race!=='none'?`<h2>Race date</h2><div class="obcs">${obChip('rdl','0','I know it')}${obChip('rdl','1','Not sure yet')}</div>${a.rdl==='1'?'<p class="obn">Fine. Zoor starts your base weeks now. Add the date in More > Race when you have it, and the plan builds toward it.</p>':`<label class="field"><span>Date</span><input type="date" id="obrd" value="${esc(a.rd)}" min="${today()}"></label>${raceNote(a)}`}`:''}${msg}`+foot('Continue');
-  if(st===5)return top+`<h1>Anything we should go easy on?</h1>${obChoice('health','ok',"No, I'm good to go")}${obChoice('health','pain','Pain in a joint right now','Knee, hip, back, shoulder or ankle.')}${obChoice('health','doc','A doctor told me to limit exercise','Or a heart, chest or dizziness issue.')}
-    ${a.health==='doc'?'<p class="obn">Please check with your doctor before you start. You can still build the plan and show it to them.</p>':a.health==='pain'?'<p class="obn">Zoor will start you lighter, with run-walk and an extra mobility session. If it hurts, stop and see a doctor or physio.</p>':''}
-    <p class="mute sm">Zoor is a training app, not medical advice.</p>`+foot('Build my plan');
+  if(st===5)return top+`<h1>Anything to work around?</h1><p class="mute" style="margin:-8px 0 12px">Pick any area to protect. Zoor swaps out moves that load it. Skip if none.</p>
+    <div class="obcs">${Object.entries(AREAS).map(([k,l])=>`<button class="obc${a.avoid.includes(k)?' on':''}" data-act="obarea" data-v="${k}" aria-pressed="${a.avoid.includes(k)}">${l}</button>`).join('')}</div>
+    ${a.avoid.length?`<h2>How is it now?</h2><div class="obcs">${obChip('hurt','1','Hurts right now')}${obChip('hurt','0','Old injury, fine now')}</div>
+    ${a.hurt==='1'?`<p class="obn">Zoor will start you lighter${a.avoid.some(k=>RUNJ.includes(k))?', with more walking in your runs,':''} and add a mobility session. If something hurts, stop and see a doctor or physio.</p>`:''}`:''}
+    <h2>Has a doctor limited your exercise?</h2><div class="obcs">${obChip('doc','0','No')}${obChip('doc','1','Yes')}</div><p class="mute sm" style="margin:0">Count heart, chest or dizziness issues too.</p>
+    ${a.doc==='1'?'<p class="obn">Please check with your doctor before you start. You can still build the plan and show it to them.</p>':''}
+    <p class="mute sm">Zoor is a training app, not medical advice. You can change this later in More > Your plan.</p>`+foot('Build my plan');
   // st 6: the plan. Built on a copy, so going back changes nothing.
   const keep={plan:S.plan,race:S.race,block:S.block};applyPlan(a);const bw=curWeek(),p=S.plan,lifts=[];let li=0;
   const rows=DN.map((d,i)=>{const dp=dayPlan(bw,i);if(dp.rest)return'';const it=[];
@@ -668,10 +719,15 @@ const vSetup=()=>{const a=ob.a,st=ob.step,sp=split(a.goal,a.days.length);
     return`<li><span>${d}</span><span style="text-align:right">${it.join('<br>')}</span></li>`}).join('');
   const goalT={both:'Your hybrid plan',str:'Your strength plan',run:'Your running plan',fit:'Your fitness plan'}[a.goal];
   const sum=[GOALS[a.goal][0],a.days.length+' days',a.len+' min',sp.l?{gym:'full gym',db:'dumbbells',bw:'no equipment'}[a.gear]:'',S.race?S.race.n.toLowerCase()+' '+fd(S.race.d):a.race!=='none'?RACEN[a.race].toLowerCase()+', date later':''].filter(Boolean).join(' · ');
-  const html=top.replace('5 of 5','Your plan')+`<h1>${goalT}</h1><p class="mute" style="margin:-8px 0 16px">${esc(sum)}</p>
-   <div class="tile"><span class="mute sm">Week 1 · calibration</span><ul class="list" style="margin-top:4px">${rows}</ul><p class="mute sm" style="margin:8px 0 0">Plus 10 minutes of mobility after each session.</p></div>
-   <div class="tile"><h3>How calibration works</h3><p class="mute" style="margin:4px 0 0">No weights are set for you. ${sp.l?'Your first two lifts find your working weights, set by set. ':''}${sp.r?'Your first runs set your level'+(a.run==='none'?', starting with run-walk 1:1':'')+'. ':''} After two weeks Zoor shows what it learned and builds week 3 from it.</p></div>`+foot('Start week 1','obgo');
+  const html=top.replace('6 of 5','Your plan')+`<h1>${goalT}</h1><p class="mute" style="margin:-8px 0 16px">${esc(sum)}</p>
+   <div class="tile"><span class="mute sm">${ob.edit?'Your week':'Week 1 · calibration'}</span><ul class="list" style="margin-top:4px">${rows}</ul><p class="mute sm" style="margin:8px 0 0">Plus 10 minutes of mobility after each session.</p></div>
+   ${sp.l?obLifts(a):''}
+   <div class="tile"><h3>How calibration works</h3><p class="mute" style="margin:4px 0 0">No weights are set for you. ${sp.l?'Each lift finds your working weight the first time you do it, set by set. ':''}${sp.r?(x=>'Your first run sets your level'+(x<6?', starting with run-walk '+RW[x]:'')+'. ')(rw0p({...a,health:a.avoid.length&&a.hurt==='1'?'pain':'ok'})):''}After ${sp.l&&sp.r?'one lift and one run':sp.l?'your first lift':'your first run'}, Zoor shows what it learned and sets your plan from there.</p></div>`+foot(ob.edit?'Save my plan':'Start week 1','obgo');
   S.plan=keep.plan;if(keep.race)S.race=keep.race;else delete S.race;if(keep.block)S.block=keep.block;else delete S.block;if(!keep.plan)delete S.plan;return html};
+// Starter lifts on the plan screen. Swap cycles each slot through same-pattern moves that fit the gear and areas.
+const obLifts=a=>{const ex=genRoutines0(a).filter(r=>/^p/.test(r.id)),pv=(a.avoid||[]).map(k=>AREAS[k].toLowerCase()).filter(x=>x!=='somewhere else');
+  return`<div class="tile"><span class="mute sm">Your lifts${pv.length?' · built around your '+esc(pv.join(' and ')):''}</span>${ex.map(r=>`<h3 style="margin:10px 0 2px">${esc(r.name)}</h3><ul class="list">${r.ex.map(e=>`<li><span>${esc(short(e.n))}</span><button class="q" data-act="obsw" data-v="${esc(e._o)}" data-id="${esc(r.id)}" aria-label="Swap ${esc(short(e.n))}">Swap</button></li>`).join('')}</ul>`).join('')}
+   <p class="mute sm" style="margin:8px 0 0">Don't like one? Swap it for a move that works the same muscles.</p>${ob.msg?`<p class="obn" role="alert">${esc(ob.msg)}</p>`:''}</div>`};
 // Week-2 check-in: due 2 weeks after setup once a couple of lifts and runs are logged.
 // Check-in as soon as there is one lift and one run to learn from (Amir, 2026-12-24). Lifts not done yet keep finding their weight the first time.
 const chkDue=()=>{const p=S.plan;if(!p||p.chk)return false;const sp=pSplit();
@@ -682,7 +738,7 @@ const vChk=()=>{const p=S.plan,bw=curWeek(),seen=new Set(),rows=[],rn=rwNow();le
   const L=S.hist.filter(h=>h.date>=p.made&&!isMobW(h)).length,R=(S.acts||[]).filter(a=>a.k==='run'&&a.date>=p.made).length;
   return`<button class="back" data-act="sub">${icon('back')}Today</button><h1>Here's what we learned</h1><p class="mute" style="margin:-8px 0 16px">From ${L} lift${L===1?'':'s'} and ${R} run${R===1?'':'s'} since ${fd(p.made)}</p>
    ${rows.length?`<div class="tile"><span class="mute sm">Working weights</span><ul class="list" style="margin-top:4px">${rows.join('')}</ul>${left?`<p class="mute sm" style="margin:8px 0 0">${left} more lift${left===1?'':'s'} find${left===1?'s':''} ${left===1?'its':'their'} weight the first time you do ${left===1?'it':'them'}.</p>`:''}</div>`:''}
-   ${bw.t.r?`<div class="tile"><span class="mute sm">Running this week</span><ul class="list" style="margin-top:4px"><li><span>${dotI('var(--blue)')} Weekly running</span><b class="num">${unitF(bw.w,bw.u)}</b></li>${bw.t.r>1?`<li><span>${dotI('var(--blue)')} Long run</span><b class="num">${unitF(bw.l,bw.u)}</b></li>`:''}<li><span>${dotI('var(--blue)')} Run:walk</span><b>${rn.i==null?RW[RW0[p.run]]:RW[rn.up?rn.i+1:rn.i]}</b></li></ul></div>`:''}
+   ${bw.t.r?`<div class="tile"><span class="mute sm">Running this week</span><ul class="list" style="margin-top:4px"><li><span>${dotI('var(--blue)')} Weekly running</span><b class="num">${unitF(bw.w,bw.u)}</b></li>${bw.t.r>1?`<li><span>${dotI('var(--blue)')} Long run</span><b class="num">${unitF(bw.l,bw.u)}</b></li>`:''}<li><span>${dotI('var(--blue)')} Run:walk</span><b>${rn.i==null?RW[rw0p(p)]:RW[rn.up?rn.i+1:rn.i]}</b></li></ul></div>`:''}
    <p class="mute">From here, lifts aim for 2 reps in reserve and go up when you have reps to spare. Running follows what you log, at most 10% more a week.</p>
    <div class="acts"><button class="p" data-act="chkok">Use this plan</button><button data-act="nav" data-v="train">Change my routines</button></div>`};
 const vALog=()=>{const k=sub.k||'run',mob=k==='mob',run=k==='run',rn=rwNow(),pre=sub.pre||{},bw=curWeek(),rdef=pre.rw!=null?pre.rw:rn.i!=null?(rn.up?rn.i+1:rn.i):bw?(bw.rw0!=null?bw.rw0:bw.wk<=6?0:bw.wk<=14?3:6):null;
@@ -802,7 +858,7 @@ const vTrain=()=>{if(sub&&sub.v==='cal')return vCal();if(sub&&sub.v==='history')
   <div class="hrow" style="align-items:flex-end"><h2>Routines</h2><button class="ib" style="margin-bottom:8px" data-act="newr" aria-label="New routine">${icon('plus')}</button></div>${S.routines.map(r=>rCard(r,r.rot?'':'Not in rotation')).join('')}
   <h2>Other</h2><div class="tile" style="padding:0 16px"><ul class="list"><li style="padding:0"><button class="rowb" data-act="empty"><span>Empty workout<br><span class="mute sm">Start from nothing</span></span><span class="mute">${icon('right')}</span></button></li></ul></div>`};
 
-const vRoutine=r=>{const warm=S.warm&&!r.nowarm,gs={};r.ex.forEach(e=>{const g=groupOf(e.n);gs[g]=gs[g]||{n:0,s:0};gs[g].n++;gs[g].s+=e.s.length});
+const vRoutine=r0=>{const r={...r0,ex:r0.ex.map(preEx)},warm=S.warm&&!r.nowarm,gs={};r.ex.forEach(e=>{const g=groupOf(e.n);gs[g]=gs[g]||{n:0,s:0};gs[g].n++;gs[g].s+=e.s.length});
   return`<button class="back" data-act="sub">${icon('back')}Train</button><div class="hrow"><h1 style="margin:0">${esc(r.name)}</h1><button data-act="sub" data-v="edit" data-id="${esc(r.id)}">Edit</button></div>
   <div class="chips" style="margin:12px 0 0">${Object.keys(gs).map(g=>`<span class="chip">${esc(g)} · ${gs[g].s} set${gs[g].s===1?'':'s'}</span>`).join('')}</div>
   <h2>${r.ex.length} exercise${r.ex.length===1?'':'s'}</h2><p class="mute" style="margin:-8px 0 12px">Estimated workout time is ${estMin(r.ex,warm)} min</p>
@@ -973,6 +1029,7 @@ const mback=`<button class="back" data-act="sub">${icon('back')}More</button>`;
 const vMore=()=>{const v=sub&&sub.v;
   if(v==='history')return vHist();
   if(v==='race')return vRace();
+  if(v==='plan'&&S.plan)return vPlan();
   if(v==='me')return mback+'<h1>About you</h1>'+meForm();
   if(v==='warm')return mback+`<h1>Knee warm-up</h1><div class="tile"><label class="tg"><input type="checkbox" switch id="warm" ${S.warm?'checked':''}> Add the knee warm-up before workouts</label><p class="mute" style="margin:8px 0 0">About 8 minutes: backward walk, tibialis raises, Patrick steps and ATG split squats. You can also switch it off for a single workout from the routine preview.</p></div>`;
   if(v==='watch')return mback+`<h1>Watch reminders</h1><div class="tile"><label class="tg"><input type="checkbox" switch id="watchr" ${S.watch!==false?'checked':''}> Remind me to start and stop my watch</label><p class="mute" style="margin:8px 0 0">When a workout starts, a note at the top asks you to start a workout on your watch or tracker. Tap Done, or log your first set, and it goes away. When you finish, the summary asks you to stop it.</p></div>`;
@@ -984,7 +1041,7 @@ const vMore=()=>{const v=sub&&sub.v;
   if(v==='about')return mback+`<h1>About</h1><div class="tile"><h3>Zoor · House of Strength</h3><p class="mute" style="margin:8px 0 0">Named for zur, strength, and the zurkhaneh, the Persian house of strength. Zoor tells you when to add weight, looks after your joints, and scores the fitness markers linked to long-term health.</p><p class="mute" style="margin:8px 0 0">Levels are a fitness guide, not medical advice.</p><p class="mute sm" id="appver" style="margin:8px 0 0"></p></div>`;
   const lb=S.lastBackup?new Date(S.lastBackup).toLocaleDateString(undefined,{month:'short',day:'numeric'}):'Never';
   return`<h1>More</h1>`+
-  msec('Training',mrow('Race',S.race?esc(S.race.n):'Not set','race')+mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminders',S.watch!==false?'On':'Off','watch'))+
+  msec('Training',(S.plan?mrow('Your plan',GOALS[S.plan.goal][0],'plan'):'')+mrow('Race',S.race?esc(S.race.n):'Not set','race')+mrow('Workout history',S.hist.length+' workout'+(S.hist.length===1?'':'s'),'history')+mrow('My exercises',S.custom.length||'None','custom')+mrow('Knee warm-up',S.warm?'On':'Off','warm')+mrow('Watch reminders',S.watch!==false?'On':'Off','watch'))+
   msec('You',mrow('About you',S.me?(new Date().getFullYear()-S.me.by)+' · '+S.me.bw+' lb':'Not set','me'))+
   msec('Data',mrow('Back up',lb,'backup')+mrow('Restore','','restore')+mrow('Import from a spreadsheet','','csv')+mrow('<span style="color:var(--dz)">Start over</span>','','reset'))+
   msec('Zoor',mrow('About','','about'))};
@@ -1029,7 +1086,7 @@ const key=v=>{const a=S.active;if(!a||!kp)return;const e=a.ex[a.cur],s=e.sets[kp
 const showUndo=(m,f)=>{clearTimeout(undoT);undo={m,f};undoT=setTimeout(hideUndo,5000);drawUndo()};
 const hideUndo=()=>{clearTimeout(undoT);undo=null;drawUndo()};
 const drawUndo=()=>{const el=$('#ub');if(!el)return;el.hidden=!undo;el.innerHTML=undo?`<span>${esc(undo.m)}</span><button class="q bt" data-act="undo">Undo</button>`:''};
-const render=()=>{if(S.onb){document.body.dataset.v='setup';$('#nav').hidden=true;$('#app').innerHTML=vSetup();renderKp('setup');return}
+const render=()=>{if(S.onb||ob.edit){document.body.dataset.v='setup';$('#nav').hidden=true;$('#app').innerHTML=vSetup();renderKp('setup');return}
   const v=cur();document.body.dataset.v=v;if(v==='dash'&&rwt&&!(sub&&sub.v==='alog'))document.body.dataset.rw=1;else delete document.body.dataset.rw;charts=[];
   const showDone=done&&S.sum&&v!=='workout';
   $('#nav').hidden=showDone;
@@ -1261,11 +1318,19 @@ document.addEventListener('click',ev=>{const inp=ev.target.closest('.row2 input,
   else if(a==='chkok'&&S.plan){S.plan.chk=today();sub=null;save();render();window.scrollTo(0,0)}
   else if(a==='obset'){const id=b.dataset.id;ob.a[v]=v==='long'||v==='mi'||v==='len'?+id:id;ob.msg='';if(v==='race'&&id!=='none'&&!ob.a.rd){const wk=Math.max(raceNeed(ob.a)||0,{full:26,half:16}[id]||12),d=addD(new Date(),wk*7);d.setDate(d.getDate()+((7-d.getDay())%7));ob.a.rd=dk(d)}render()}
   else if(a==='obday'){const i=+v,ds=ob.a.days;ob.a.days=ds.includes(i)?ds.filter(x=>x!==i):[...ds,i].sort((x,y)=>x-y);ob.msg='';render()}
-  else if(a==='obback'){ob.step=Math.max(0,ob.step-1);ob.msg='';render();window.scrollTo(0,0)}
+  else if(a==='obback'){if(ob.edit&&ob.step<=1){ob={step:0,a:obDef(),msg:''};render();return}ob.step=Math.max(0,ob.step-1);ob.msg='';render();window.scrollTo(0,0)}
   else if(a==='obnext'){if(ob.step===3&&ob.a.days.length<2){ob.msg='Pick at least 2 days.';render();return}
     if(ob.step===4&&ob.a.race!=='none'&&ob.a.rdl!=='1'&&!(ob.a.rd&&ob.a.rd>=today())){ob.msg='Pick the race date, or choose Not sure yet.';render();return}
     ob.step++;ob.msg='';render();window.scrollTo(0,0)}
-  else if(a==='obgo'){applyPlan(ob.a);S.routines=genRoutines(ob.a);S.warm=false;delete S.onb;ob={step:0,a:obDef(),msg:''};sub=null;save();go('dash')}
+  else if(a==='planed'){ob={step:1,a:planToOb(),msg:'',edit:true};render();window.scrollTo(0,0)}
+  else if(a==='obgo'){if(ob.edit){editPlan(ob.a);ob={step:0,a:obDef(),msg:''};sub=null;save();go('more');return}
+    applyPlan(ob.a);S.routines=genRoutines(ob.a);S.warm=false;delete S.onb;ob={step:0,a:obDef(),msg:''};sub=null;save();go('dash')}
+  else if(a==='obarea'){const av=ob.a.avoid;ob.a.avoid=av.includes(v)?av.filter(x=>x!==v):[...av,v];ob.msg='';render()}
+  else if(a==='obsw'){const A=ob.a,r=genRoutines0(A).find(x=>x.id===b.dataset.id),cur=r&&r.ex.find(e=>e._o===v);if(!cur)return;
+    const g=({gym:'g',db:'d',bw:'b'})[A.gear]||'g',others=new Set(r.ex.filter(e=>e!==cur).map(e=>e.n)),k=patOf(v);
+    const list=k?PATL[k].filter(([n,gs])=>gs.includes(g)&&!banned(n,A)&&!others.has(n)).map(x=>x[0]):[];
+    if(list.length<2){ob.msg='No other move fits that spot with your equipment.';render();return}
+    A.sw={...A.sw,[v]:list[(list.indexOf(cur.n)+1)%list.length]};ob.msg='';render()}
   else if(a==='obk'){delete S.onb;save();sub={v:'restore'};go('more')}
   else if(a==='backup')doBackup();
   else if(a==='copy'){const t=backupData(),ok=()=>backed('Copied. Paste it into a note to keep it.');try{navigator.clipboard.writeText(t).then(ok,()=>{$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'})}catch(e){$('#bmsg').textContent='Copy was blocked here. Use Save backup file.'}}

@@ -66,7 +66,15 @@ Everything is in the repo root. No build step. No dependencies.
 
 ## Update queue (build these, publish only on "update")
 
-Empty. Published 2026-12-25 as liftlog-v37, no data change (Amir said "update"):
+Waiting on "update". Branch claude/project-thread-4m6it6, sw.js liftlog-v38, no data version change (S.plan.avoid, S.plan.doc, S.plan.sw are optional fields):
+
+1. Areas to protect (Amir, 2026-12-24). Setup step 5 "Anything to work around?": pick areas (knees, lower back, shoulders, hips, wrists or elbows, ankles or feet, neck, somewhere else), then "Hurts right now" / "Old injury, fine now", then "Has a doctor limited your exercise?". Banned moves per area (AV) swap to the same movement pattern for the equipment (PAT, pickEx); the mobility routine drops banned moves. Hurts now = health 'pain' (4 in reserve, plus one mobility session, run-walk starts 2 steps lower for knee/hip/ankle/back). Doctor = p.doc (no hard runs).
+2. Swap on the plan screen: "Your lifts" lists Full body A/B(/C); Swap cycles a slot through same-pattern moves (saved in S.plan.sw).
+3. More > Your plan (only phones with S.plan): summary plus "Change my plan", which reruns setup prefilled. Keeps history, start date, check-in, and the race block if race and date are unchanged; rebuilds Full body A/B/C only.
+4. Audit fixes: plan screen says each lift finds its weight the first time and the check-in comes after one lift and one run; routine preview shows the sets and reserve the workout starts with (2 sets in week 1, calibration reserve).
+Test: project files zoor/qa/setup/injury-swap-test.js. Old setup tests pass; calibration-checkin test now picks Knees.
+
+Before that: Published 2026-12-25 as liftlog-v37, no data change (Amir said "update"):
 
 1. Quicker check-in (Amir, 2026-12-24): setup plans show the check-in after one lift and one run (whichever the plan has), with no 2-week wait (chkDue). The check-in lists weights found so far and says how many lifts still find their weight the first time; those keep e.cal and target 3 in reserve (4 with pain) even after the check-in. Week 1 of a setup plan keeps 2 sets. Today's tile just says "Calibration". Hard runs stay on plan weeks: none in weeks 1-2, 1 in week 3, 2 from week 4, and only after the check-in. Test: project files zoor/qa/setup/quick-checkin-test.js.
 
